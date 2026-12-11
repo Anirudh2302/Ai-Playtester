@@ -20,12 +20,12 @@ if ($LASTEXITCODE -ne 0) { Fail "trainer install failed" }
 if ($LASTEXITCODE -ne 0) { Fail "the trainer does not import" }
 
 $extra = @()
-if (Test-Path "results\explorer\Playtester\checkpoint.pt") { $extra += "--resume" } else { $extra += "--force" }
+if (Test-Path "results\explorer_v2\Playtester\checkpoint.pt") { $extra += "--resume" } else { $extra += "--force" }
 Write-Host "Training... watch 'Mean Reward' go up. Progress also at http://localhost:6006 if you run tensorboard." -ForegroundColor Cyan
-& $learn config/explorer_ppo.yaml --env=Builds/Windows/GlitchGarden.exe --run-id=explorer --num-envs=4 @extra --env-args -nocamera -training
-if (-not (Test-Path "results\explorer\Playtester.onnx")) { Fail "training did not produce results\explorer\Playtester.onnx" }
+& $learn config/explorer_ppo.yaml --env=Builds/Windows/GlitchGarden.exe --run-id=explorer_v2 --num-envs=4 @extra --env-args -nocamera -training
+if (-not (Test-Path "results\explorer_v2\Playtester.onnx")) { Fail "training did not produce results\explorer_v2\Playtester.onnx" }
 
 New-Item -ItemType Directory -Force models | Out-Null
-Copy-Item results\explorer\Playtester.onnx models\explorer.onnx -Force
-Copy-Item results\explorer\Playtester.onnx unity\Assets\Playtester\Resources\explorer.onnx -Force
+Copy-Item results\explorer_v2\Playtester.onnx models\explorer.onnx -Force
+Copy-Item results\explorer_v2\Playtester.onnx unity\Assets\Playtester\Resources\explorer.onnx -Force
 Write-Host "`nDone. Trained explorer saved to models\explorer.onnx" -ForegroundColor Green

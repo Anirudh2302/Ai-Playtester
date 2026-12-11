@@ -30,8 +30,18 @@ namespace Playtester
             MaxStep = training ? 1500 : 0;
         }
 
+        float maxX;
+
         public override void OnEpisodeBegin()
         {
+            if (training && stepCount > 0)
+            {
+                // Logged to TensorBoard: how far right and how much ground each episode covered.
+                var stats = Academy.Instance.StatsRecorder;
+                stats.Add("Explorer/MaxX", maxX);
+                stats.Add("Explorer/TilesVisited", visited.Count);
+            }
+            maxX = float.NegativeInfinity;
             visited.Clear();
             stepCount = 0;
             if (training) Bootstrap.I.ResetLevel();
@@ -93,14 +103,18 @@ namespace Playtester
         /// <summary>Exploration reward for the RL explorer: new tiles and pickups are good, dying and idling are not.</summary>
         void RewardFromEvents()
         {
-            var cell = new Vector2Int(Mathf.FloorToInt(transform.position.x), Mathf.FloorToInt(transform.position.y));
+            var p = transform.position;
+            var cell = new Vector2Int(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y));
             AddReward(visited.Add(cell) ? 0.02f : -0.0005f);
+            // Progress toward the exit: reward each new tile of rightmost distance reached.
+            if (float.IsNegativeInfinity(maxX)) maxX = p.x;
+            else if (p.x > maxX + 1f) { AddReward(0.05f * Mathf.Floor(p.x - maxX)); maxX = Mathf.Floor(p.x); }
             foreach (var e in GameState.I.Events)
             {
                 var t = (string)e["type"];
-                if (t == "death") { AddReward(-0.5f); endPending = true; }
-                if (t == "coin_collected" || t == "key_collected" || t == "door_opened") AddReward(0.2f);
-                if (t == "level_complete") { AddReward(1f); endPending = true; }
+                if (t == "death") { AddReward(-0.2f); endPending = true; }
+                if (t == "coin_collected" || t == "key_collected" || t == "door_opened") AddReward(0.3f);
+                if (t == "level_complete") { AddReward(2f); endPending = true; }
             }
         }
 
@@ -108,7 +122,9 @@ namespace Playtester
         {
             stepCount++;
             if (endPending) { endPending = false; EndEpisode(); return; }
-            player.Command(actions.DiscreteActions[0]);
+            int a = actions.DiscreteActions[0];
+            if (training && a == 7) a = 0; // pause is for bug hunting, not for learning to move
+            player.Command(a);
         }
 
         public override void Heuristic(in ActionBuffers actionsOut)
