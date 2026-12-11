@@ -66,7 +66,7 @@ namespace Playtester
             GameState.I.ResetState();
             GameState.I.Deaths = 0;
             Level.Build();
-            var at = checkpoint == "key" ? Level.KeyCheckpoint : Level.Spawn;
+            Level.TryTeleport(checkpoint, out var at); // falls back to the spawn point
             Player.spawn = Level.Spawn;
             Player.ResetPlayer(at);
             hud.ResetTimer();

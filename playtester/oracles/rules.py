@@ -52,6 +52,7 @@ class OracleSuite:
         self.low_fps = 0
         self.last_pause_step = -10_000
         self.seen_errors = 0
+        self.death_steps: list[int] = []
 
     def check(self, step: int, action: int, state: dict[str, Any]) -> list[Finding]:
         out: list[Finding] = []
@@ -90,11 +91,14 @@ class OracleSuite:
                 out.append(Finding("logic", "Collected coin did not increase the coin counter", step, pos, zone, ev))
             if ev.get("type") == "door_opened" and ev.get("had_key") is False:
                 out.append(Finding("logic", "Locked door opened without the key", step, pos, zone, ev))
-            if ev.get("type") == "death" and state.get("deaths", 0) >= 3:
-                recent = [e for _, s in self.hist for e in s.get("events", []) if e.get("type") == "death"]
-                if len(recent) >= 3:
+            if ev.get("type") == "death":
+                # Death loop: three deaths in a row, each within a few steps of respawning. Normal
+                # deaths need the player to walk somewhere dangerous first, which takes longer.
+                self.death_steps.append(step)
+                d = self.death_steps[-3:]
+                if len(d) == 3 and d[1] - d[0] <= 20 and d[2] - d[1] <= 20:
                     out.append(Finding("softlock", "Player dies repeatedly right after respawning (death loop)",
-                                       step, pos, zone, {"deaths_in_window": len(recent)}))
+                                       step, pos, zone, {"death_steps": d}))
 
         # unresponsive player: lots of movement input, no movement, not paused
         if len(self.hist) == self.window and not state.get("paused") and not state.get("crashed"):
@@ -104,7 +108,9 @@ class OracleSuite:
             moves = sum(n in MOVE_ACTIONS for n in names)
             jumps = sum("jump" in n for n in names)
             still = (max(xs) - min(xs)) < 0.05 and (max(ys) - min(ys)) < 0.05
-            if still and moves >= self.window * 0.6 and jumps >= 3:
+            # Truly stuck means every direction failed: pushing into one wall is not a bug.
+            both_ways = any(n.startswith("left") for n in names) and any(n.startswith("right") for n in names)
+            if still and both_ways and moves >= self.window * 0.6 and jumps >= 3:
                 recent_pause = step - self.last_pause_step < 200
                 kind = "softlock" if recent_pause else "stuck"
                 title = ("Player stops responding to input after pausing" if recent_pause

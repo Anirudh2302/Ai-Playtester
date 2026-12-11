@@ -15,6 +15,24 @@ namespace Playtester
         public int Height => Map.Length;
         public Vector2 Spawn { get; private set; }
         public Vector2 KeyCheckpoint { get; private set; }
+
+        // Debug teleports for QA (must match TELEPORTS in playtester/env/base.py): name -> (col, row from top).
+        static readonly System.Collections.Generic.Dictionary<string, Vector2Int> TeleportTiles =
+            new System.Collections.Generic.Dictionary<string, Vector2Int>
+            {
+                ["key"] = new Vector2Int(34, 11), ["door_right"] = new Vector2Int(39, 11),
+                ["cursed_coin"] = new Vector2Int(31, 11), ["enemy"] = new Vector2Int(18, 11),
+                ["trap"] = new Vector2Int(21, 11), ["garden"] = new Vector2Int(23, 11),
+                ["upper_platform"] = new Vector2Int(23, 6), ["moving_platform"] = new Vector2Int(22, 3),
+            };
+
+        public bool TryTeleport(string name, out Vector2 at)
+        {
+            at = Spawn;
+            if (name == null || !TeleportTiles.TryGetValue(name, out var t)) return false;
+            at = TileCenter(t.x, t.y);
+            return true;
+        }
         public float[,] Solid { get; private set; }
 
         Transform root;

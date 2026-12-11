@@ -10,7 +10,7 @@ import random
 
 from PIL import Image, ImageDraw
 
-from .base import ACTIONS, Observation
+from .base import ACTIONS, TELEPORTS, Observation
 
 LEVEL = [
     "############################################",
@@ -52,9 +52,10 @@ class MockPlatformer:
         sx, sy = next((x, y) for y, r in enumerate(LEVEL) for x, c in enumerate(r) if c == "@")
         self.grid[sy][sx] = "."
         self.spawn = (sx + 0.1, sy + 0.1)
-        if checkpoint == "key":
-            self.spawn = (34.1, 11.1)
         self.x, self.y = self.spawn
+        if checkpoint in TELEPORTS:  # start there; deaths still respawn at the normal spawn
+            c, r = TELEPORTS[checkpoint]
+            self.x, self.y = (c + 0.1, r + 0.1)
         self.vx = self.vy = 0.0
         self.on_ground = False
         self.coins = 0
@@ -204,6 +205,8 @@ class MockPlatformer:
         cx, cy = self.x + PW / 2, self.y + PH / 2
         if x0 <= cx <= x1 + 1 and y0 <= cy <= y1 + 1:
             return "sealed_room"
+        if self._in_trap():
+            return "trap"
         if self._tile(int(cx), int(cy)) == "F" or (23 <= cx <= 28 and 8.5 <= cy <= 12):
             return "particle_garden"
         return "main"

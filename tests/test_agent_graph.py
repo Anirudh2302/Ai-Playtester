@@ -33,3 +33,25 @@ def test_llm_agent_runs_and_writes_reports(tmp_path):
 def test_extract_json_handles_fences_and_think_tags():
     assert extract_json('<think>hm</think>Sure:\n```json\n{"a": 1}\n```') == {"a": 1}
     assert extract_json('blah {"b": {"c": 2}} trailing') == {"b": {"c": 2}}
+
+
+class ProbeLLM(FakeLLM):
+    """Always asks for the next probe it has not run yet."""
+
+    def json_chat(self, system, user, images=None):
+        self.usage.calls += 1
+        import re
+        todo = re.search(r"Probes not run yet: \[(.*?)\]", user)
+        names = [n.strip(" '\"") for n in todo.group(1).split(",")] if todo and todo.group(1) else []
+        if names:
+            return {"subgoal": "targeted test", "tool": {"name": "probe", "test": names[0]}}
+        return {"subgoal": "explore", "tool": {"name": "run_explorer", "steps": 20}}
+
+
+def test_probes_find_action_specific_bugs(tmp_path):
+    from playtester.eval.ground_truth import score
+    cfg = RunConfig(bug_seed=[4, 5, 6], max_steps=500, out_dir=str(tmp_path), use_llm=True)
+    summary = run_playtest(cfg, llm=ProbeLLM())
+    bugs = json.loads((tmp_path / summary["run_id"] / "bugs.json").read_text())
+    s = score(bugs, [4, 5, 6])
+    assert s["found_ids"] == [4, 5, 6], bugs

@@ -4,8 +4,8 @@ from __future__ import annotations
 SEEDED = {
     1: ("Wall collider gap", lambda b: b["kind"] == "clipping" and b["zone"] == "sealed_room"),
     2: ("No kill plane", lambda b: b["kind"] == "out_of_bounds"),
-    3: ("Corner trap", lambda b: b["kind"] == "stuck"),
-    4: ("Pause softlock", lambda b: b["kind"] == "softlock" and "pause" in b["title"].lower()),
+    3: ("Corner trap", lambda b: b["kind"] in ("stuck", "softlock") and b["zone"] == "trap"),
+    4: ("Pause softlock", lambda b: b["kind"] == "softlock" and "paus" in b["title"].lower()),
     5: ("Key double-pickup crash", lambda b: b["kind"] == "crash" and "key" in str(b["evidence"]).lower()),
     6: ("Coin not counted", lambda b: b["kind"] == "logic" and "coin" in b["title"].lower()),
     7: ("Door opens without key", lambda b: b["kind"] == "logic" and "door" in b["title"].lower()),

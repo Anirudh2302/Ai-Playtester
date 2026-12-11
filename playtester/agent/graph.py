@@ -22,6 +22,7 @@ from ..config import RunConfig
 from ..env.base import ACTIONS, GameEnv, Observation, make_env
 from ..oracles.rules import Finding, OracleSuite
 from . import prompts
+from .probes import PROBES, untried
 from .explorer import HeuristicExplorer
 from .memory import BugMemory, CoverageMap
 
@@ -34,6 +35,7 @@ class AgentState(TypedDict, total=False):
     reflections: list[str]
     pending: dict[str, Any]
     log: list[dict[str, Any]]
+    probes_done: list[str]
     done: bool
 
 
@@ -99,7 +101,7 @@ def build_graph(rt: Runtime):
             mission=cfg.mission, step=st.get("step", 0), max_steps=cfg.max_steps, state=_summary(s),
             coverage=rt.coverage.size, goals=st.get("goals", [])[-3:],
             minimap=rt.coverage.minimap(*rt.obs.pos), frontier=rt.coverage.frontier_direction(*rt.obs.pos),
-            stall=st.get("stall", 0),
+            stall=st.get("stall", 0), probes_todo=untried(st.get("probes_done", [])),
             recent=[e.get("subgoal") for e in st.get("log", [])[-4:]],
             reflections=st.get("reflections", [])[-2:],
             bugs=[b["title"] for b in rt.bugs.bugs.values()], max_actions=cfg.actions_per_decision * 2,
@@ -134,7 +136,20 @@ def build_graph(rt: Runtime):
         steps = st.get("step", 0)
         budget = cfg.actions_per_decision * 2
         actions: list[int] = []
-        if tool.get("name") in ("reset_level", "load_checkpoint"):
+        probes_done = list(st.get("probes_done", []))
+        if tool.get("name") == "probe" and tool.get("test") in PROBES:
+            spec = PROBES[tool["test"]]
+            if spec["teleport"]:
+                rt.reset(checkpoint=spec["teleport"])
+                steps += 1
+            for name in spec["actions"]:
+                _step_and_handle(rt, ACTIONS.index(name))
+                steps += 1
+                if steps >= cfg.max_steps:
+                    break
+            if tool["test"] not in probes_done:
+                probes_done.append(tool["test"])
+        elif tool.get("name") in ("reset_level", "load_checkpoint"):
             # A reset costs a step and is followed by a short exploration, so the agent cannot
             # loop on resets without spending its budget.
             rt.reset(checkpoint=tool.get("checkpoint", "key") if tool["name"] == "load_checkpoint" else None)
@@ -163,11 +178,13 @@ def build_graph(rt: Runtime):
         entry = {"step": steps, "subgoal": plan.get("subgoal"), "reasoning": plan.get("reasoning"),
                  "tool": tool.get("name"), "actions": [ACTIONS[a] for a in actions][:20],
                  "new_cells": rt.coverage.size - before_cells, "new_bugs": len(rt.bugs.bugs) - before_bugs}
-        return {"step": steps, "log": (st.get("log", []) + [entry])[-500:]}
+        if tool.get("name") == "probe":
+            entry["probe"] = tool.get("test")
+        return {"step": steps, "log": (st.get("log", []) + [entry])[-500:], "probes_done": probes_done}
 
     def assess(st: AgentState) -> AgentState:
         last = st["log"][-1]
-        progress = last["new_cells"] > 0 or last["new_bugs"] > 0
+        progress = last["new_cells"] > 0 or last["new_bugs"] > 0 or bool(last.get("probe"))
         return {"stall": 0 if progress else st.get("stall", 0) + 1,
                 "done": st["step"] >= cfg.max_steps}
 
@@ -176,7 +193,7 @@ def build_graph(rt: Runtime):
         if cfg.use_llm and rt.llm is not None:
             try:
                 out = rt.llm.json_chat(prompts.SYSTEM, prompts.REFLECT.format(
-                    stall=st.get("stall", 0), mission=cfg.mission, state=_summary(rt.obs.state),
+                    stall=st.get("stall", 0), probes_todo=untried(st.get("probes_done", [])), mission=cfg.mission, state=_summary(rt.obs.state),
                     recent=[e.get("subgoal") for e in st.get("log", [])[-5:]]))
                 text = out.get("reflection") or text
                 tool = out.get("tool") or tool
@@ -187,6 +204,11 @@ def build_graph(rt: Runtime):
             goals = st.get("goals", [])
             if st.get("stall", 0) > cfg.stall_steps * 2:
                 tool = {"name": "reset_level"}
+        # Consult the test plan: when stuck, run the next targeted probe nobody has tried yet.
+        todo = untried(st.get("probes_done", []))
+        if cfg.use_llm and todo and not (isinstance(tool, dict) and tool.get("name") == "probe"
+                                         and tool.get("test") in todo):
+            tool = {"name": "probe", "test": todo[0]}
         return {"reflections": st.get("reflections", []) + [text], "stall": 0, "goals": goals,
                 "pending": {"tool": tool, "subgoal": "recover from stall"}}
 
