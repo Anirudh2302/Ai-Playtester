@@ -11,7 +11,7 @@ namespace Playtester
     {
         public const int Noop = 0, Left = 1, Right = 2, Jump = 3, LeftJump = 4, RightJump = 5, Interact = 6, Pause = 7;
 
-        public float runSpeed = 6f, jumpSpeed = 17f;
+        public float runSpeed = 6f, jumpSpeed = 18.5f; // 17 only reached ~3.0 tiles at the 15 Hz physics step: the 3-tile wall was impassable
         public Vector2 spawn;
         public bool InputLocked { get; private set; }
         public bool Grounded { get; private set; }
