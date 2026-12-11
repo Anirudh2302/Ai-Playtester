@@ -73,7 +73,7 @@ namespace Playtester
             var main = ps.main;
             main.startSize = 0.08f; main.startSpeed = 0.5f; main.startLifetime = 2f;
             var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Box; shape.scale = new Vector3(4, 3, 0);
-            player = FindFirstObjectByType<PlayerController2D>();
+            player = FindAnyObjectByType<PlayerController2D>();
         }
 
         void Update()

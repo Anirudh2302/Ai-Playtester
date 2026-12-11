@@ -9,6 +9,9 @@ namespace Playtester
     public class Bootstrap : MonoBehaviour
     {
         public static Bootstrap I { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { I = null; }
         public LevelBuilder Level { get; private set; }
         public PlayerController2D Player { get; private set; }
         public Camera Cam { get; private set; }
@@ -17,7 +20,7 @@ namespace Playtester
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Create()
         {
-            if (FindFirstObjectByType<Bootstrap>()) return;
+            if (FindAnyObjectByType<Bootstrap>()) return;
             new GameObject("Playtester").AddComponent<Bootstrap>();
         }
 

@@ -19,6 +19,9 @@ namespace Playtester
 
         public static bool On(int id) => enabled.Contains(id);
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { enabled.Clear(); Changed = null; }
+
         public static void Set(IEnumerable<int> ids)
         {
             enabled.Clear();

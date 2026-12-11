@@ -7,12 +7,18 @@ namespace Playtester
     {
         static Sprite square, circle, checker;
 
-        public static Sprite Square => square ??= Make(16, (x, y) => Color.white);
-        public static Sprite Circle => circle ??= Make(32, (x, y) =>
-            (new Vector2(x - 15.5f, y - 15.5f).magnitude < 15f) ? Color.white : Color.clear);
+        // Use Unity's == null (not ??=): sprites made at runtime are destroyed when play mode ends, and with
+        // "Enter Play Mode Options" (no domain reload) the dead C# reference would otherwise be reused.
+        public static Sprite Square => square != null ? square : (square = Make(16, (x, y) => Color.white));
+        public static Sprite Circle => circle != null ? circle : (circle = Make(32, (x, y) =>
+            (new Vector2(x - 15.5f, y - 15.5f).magnitude < 15f) ? Color.white : Color.clear));
         // The classic "missing texture" look, used by seeded bug 9.
-        public static Sprite Checker => checker ??= Make(16, (x, y) =>
-            ((x / 4 + y / 4) % 2 == 0) ? Color.magenta : Color.black);
+        public static Sprite Checker => checker != null ? checker : (checker = Make(16, (x, y) =>
+            ((x / 4 + y / 4) % 2 == 0) ? Color.magenta : Color.black));
+
+        static Material spriteMaterial;
+        static Material SpriteMaterial => spriteMaterial != null ? spriteMaterial
+            : (spriteMaterial = new Material(Shader.Find("Sprites/Default")));
 
         static Sprite Make(int size, System.Func<int, int, Color> f)
         {
@@ -27,6 +33,7 @@ namespace Playtester
         {
             var r = go.AddComponent<SpriteRenderer>();
             r.sprite = sprite;
+            r.sharedMaterial = SpriteMaterial;
             r.color = color;
             r.sortingOrder = order;
             return r;

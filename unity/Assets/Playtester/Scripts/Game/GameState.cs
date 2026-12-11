@@ -8,6 +8,9 @@ namespace Playtester
     {
         public static GameState I { get; private set; }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { I = null; }
+
         public int Coins;
         public bool HasKey;
         public int Deaths;

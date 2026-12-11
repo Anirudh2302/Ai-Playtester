@@ -16,15 +16,17 @@ namespace Playtester
         public static PlaytesterSideChannel Channel { get; private set; }
         public static PlaytesterAgent Agent { get; private set; }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { ExternalControl = false; Agent = null; }
+
         public static bool HasArg(string name) => Array.IndexOf(Environment.GetCommandLineArgs(), name) >= 0;
 
         public static void Attach(GameObject player, Camera cam)
         {
-            if (Channel == null)
-            {
-                Channel = new PlaytesterSideChannel();
-                SideChannelManager.RegisterSideChannel(Channel);
-            }
+            // Re-register every play session (the Academy may have released it when the last one ended).
+            if (Channel != null) SideChannelManager.UnregisterSideChannel(Channel);
+            Channel = new PlaytesterSideChannel();
+            SideChannelManager.RegisterSideChannel(Channel);
             ExternalControl = Academy.Instance.IsCommunicatorOn;
 
             var bp = player.AddComponent<BehaviorParameters>();
