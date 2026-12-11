@@ -32,6 +32,11 @@ namespace Playtester.EditorTools
             // Gzip with a JS fallback works on any static host (Vercel) without special headers.
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.decompressionFallback = true;
+            // ML-Agents -> Inference Engine -> App UI ships a WebGL library built with embind; link it.
+#pragma warning disable 618
+            if (!PlayerSettings.WebGL.emscriptenArgs.Contains("-lembind"))
+                PlayerSettings.WebGL.emscriptenArgs = (PlayerSettings.WebGL.emscriptenArgs + " -lembind").Trim();
+#pragma warning restore 618
         }
 
         static void Build(BuildTarget target, string path)
