@@ -33,6 +33,12 @@ namespace Playtester.EditorTools
 
         static void Build(BuildTarget target, string path)
         {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("Stop Play mode first",
+                    "Press the Play button at the top to stop the game, then choose this menu again.", "OK");
+                return;
+            }
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             Configure();
             var options = new BuildPlayerOptions
