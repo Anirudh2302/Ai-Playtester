@@ -32,13 +32,27 @@ namespace Playtester.EditorTools
             // Gzip with a JS fallback works on any static host (Vercel) without special headers.
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.decompressionFallback = true;
-            // ML-Agents -> Inference Engine -> App UI ships a WebGL library built with embind; link it.
+            // ML-Agents -> Inference Engine -> App UI ships a WebGL native lib (TextMate, built with embind) that
+            // Unity's web linker rejects. The game never uses it, so the WebGL build leaves it out (see below).
 #pragma warning disable 618
-            if (!PlayerSettings.WebGL.emscriptenArgs.Contains("-lembind"))
-                PlayerSettings.WebGL.emscriptenArgs = (PlayerSettings.WebGL.emscriptenArgs + " -lembind").Trim();
+            PlayerSettings.WebGL.emscriptenArgs = "";
 #pragma warning restore 618
             // Strip unused package code (App UI's TextMate bindings) so its embind library is never linked.
             PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.WebGL, ManagedStrippingLevel.High);
+        }
+
+        static void ExcludeAppUINativeLibFromWebGL()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("libAppUITextMateLib"))
+            {
+                var p = AssetDatabase.GUIDToAssetPath(guid);
+                if (AssetImporter.GetAtPath(p) is PluginImporter pi && pi.GetCompatibleWithPlatform(BuildTarget.WebGL))
+                {
+                    pi.SetCompatibleWithPlatform(BuildTarget.WebGL, false);
+                    pi.SaveAndReimport();
+                    Debug.Log("Playtester: excluded " + p + " from WebGL");
+                }
+            }
         }
 
         static void Build(BuildTarget target, string path)
@@ -51,6 +65,7 @@ namespace Playtester.EditorTools
             }
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             Configure();
+            if (target == BuildTarget.WebGL) ExcludeAppUINativeLibFromWebGL();
             var options = new BuildPlayerOptions
             {
                 scenes = new[] { EnsureScene() },
