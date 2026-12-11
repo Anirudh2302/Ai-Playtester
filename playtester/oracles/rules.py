@@ -36,6 +36,9 @@ class Finding:
             self.kind == "clipping" and self.zone != "inside_geometry")  # a named forbidden room is one bug
         if zone_only:
             return f"{self.kind}:{self.zone}"
+        if self.kind == "visual":  # one LLM observation seen from many positions is one report
+            words = "".join(ch if ch.isalnum() else " " for ch in self.title.lower()).split()
+            return f"visual:{self.zone}:{' '.join(sorted(set(words)))}"
         cell = (int(self.position[0] // 4), int(self.position[1] // 4))
         return f"{self.kind}:{self.zone}:{cell}"
 

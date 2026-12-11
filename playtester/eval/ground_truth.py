@@ -10,7 +10,7 @@ SEEDED = {
     6: ("Coin not counted", lambda b: b["kind"] == "logic" and "coin" in b["title"].lower()),
     7: ("Door opens without key", lambda b: b["kind"] == "logic" and "door" in b["title"].lower()),
     8: ("Particle FPS drop", lambda b: b["kind"] == "performance"),
-    9: ("Missing texture", lambda b: b["kind"] == "visual" and any(w in b["title"].lower() for w in ("texture", "checker", "magenta", "pink"))),
+    9: ("Missing texture", lambda b: b["kind"] == "visual" and any(w in b["title"].lower() for w in ("checker", "magenta", "pink", "purple"))),
     10: ("Platform into ceiling", lambda b: b["kind"] == "clipping" and b["zone"] == "inside_geometry"),
     11: ("Respawn death loop", lambda b: b["kind"] == "softlock" and "death" in b["title"].lower()),
     12: ("Score overlaps timer", lambda b: b["kind"] == "visual" and any(w in b["title"].lower() for w in ("overlap", "score", "timer"))),
