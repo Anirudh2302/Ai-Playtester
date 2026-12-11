@@ -66,3 +66,17 @@ class StringToolLLM(FakeLLM):
 def test_string_tool_does_not_crash(tmp_path):
     cfg = RunConfig(max_steps=120, out_dir=str(tmp_path), use_llm=True)
     assert run_playtest(cfg, llm=StringToolLLM())["steps"] >= 120
+
+
+class AnomalyLLM(FakeLLM):
+    def json_chat(self, system, user, images=None):
+        self.usage.calls += 1
+        return {"subgoal": "x", "anomalies": ["enemy has a magenta checkerboard texture"],
+                "plan": [{"action": "right", "repeat": 3}]}
+
+
+def test_llm_visual_findings_are_reported(tmp_path):
+    cfg = RunConfig(max_steps=60, out_dir=str(tmp_path), use_llm=True)
+    summary = run_playtest(cfg, llm=AnomalyLLM())
+    bugs = json.loads((tmp_path / summary["run_id"] / "bugs.json").read_text())
+    assert any(b["kind"] == "visual" and "checkerboard" in b["title"] for b in bugs)

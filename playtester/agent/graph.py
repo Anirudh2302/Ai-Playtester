@@ -76,8 +76,7 @@ class Runtime:
         new = []
         for f in self.oracles.check(self.obs.step, action, s):
             replay = {"checkpoint": self.replay["checkpoint"], "actions": list(self.replay["actions"])}
-            if self.bugs.add(f, replay["actions"]):
-                self.bugs.bugs[f.signature]["replay"] = replay
+            if self.bugs.add(f, replay):
                 self.clips[f.signature] = list(self.frames)
                 self.bug_times[f.signature] = time.time() - self.t0
                 new.append(f)
@@ -124,7 +123,7 @@ def build_graph(rt: Runtime):
         for a in (plan.get("anomalies") or [])[:2]:
             if isinstance(a, str) and len(a) > 8:
                 f = Finding("visual", a[:100], rt.obs.step, rt.obs.pos, s.get("zone", "main"), source="llm")
-                if rt.bugs.add(f, rt.replay["actions"]):
+                if rt.bugs.add(f, rt.replay):
                     rt.clips[f.signature] = list(rt.frames)
                     rt.bug_times[f.signature] = time.time() - rt.t0
         return {"pending": plan, "goals": goals[-10:], "decisions": st.get("decisions", 0) + 1}

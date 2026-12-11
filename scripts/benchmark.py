@@ -25,6 +25,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--setups", default="random,explorer")
     p.add_argument("--runs", type=int, default=3)
+    p.add_argument("--seeds", default="", help="Explicit run seeds, e.g. 2 or 0,2 (overrides --runs)")
     p.add_argument("--steps", type=int, default=1500)
     p.add_argument("--build", default="")
     p.add_argument("--model", default="")
@@ -34,7 +35,7 @@ def main() -> None:
     seeded = list(SEEDED) if a.build else MOCK_SUPPORTED
     rows = []
     for setup in a.setups.split(","):
-        for run in range(a.runs):
+        for run in ([int(x) for x in a.seeds.split(",")] if a.seeds else range(a.runs)):
             cfg = RunConfig(bug_seed=seeded, max_steps=a.steps, seed=run, unity_build_path=a.build,
                             out_dir=f"runs/benchmark/{setup}", use_llm=setup.startswith("llm"),
                             policy={"random": "random", "rl": "rl"}.get(setup, "explorer"))

@@ -50,13 +50,17 @@ class BugMemory:
     """Deduplicates findings within a run (and across runs when loaded from history)."""
     bugs: dict[str, dict] = field(default_factory=dict)
 
-    def add(self, f: Finding, replay: list[int]) -> bool:
+    def add(self, f: Finding, replay: dict | list[int]) -> bool:
+        """replay: {"checkpoint": ..., "actions": [...]} (a bare action list means from the spawn)."""
+        if not isinstance(replay, dict):
+            replay = {"checkpoint": None, "actions": list(replay)}
         if f.signature in self.bugs:
             self.bugs[f.signature]["occurrences"] += 1
             return False
         self.bugs[f.signature] = {
             "signature": f.signature, "kind": f.kind, "title": f.title, "step": f.step,
             "position": [round(f.position[0], 2), round(f.position[1], 2)], "zone": f.zone,
-            "evidence": f.evidence, "source": f.source, "occurrences": 1, "replay": list(replay),
+            "evidence": f.evidence, "source": f.source, "occurrences": 1,
+            "replay": {"checkpoint": replay.get("checkpoint"), "actions": list(replay.get("actions", []))},
         }
         return True
