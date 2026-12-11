@@ -14,7 +14,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--steps", type=int, help="Environment step budget")
     p.add_argument("--no-llm", action="store_true", help="Explorer and rule oracles only (CI smoke test)")
     p.add_argument("--provider", help="ollama | groq | gemini | anthropic | openai")
-    p.add_argument("--model", help="Model name, e.g. qwen3-vl:4b")
+    p.add_argument("--model", help="Model name, e.g. qwen3-vl:4b-instruct")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--policy", default="explorer", help="Without the LLM: explorer | random")
     p.add_argument("--file-issues", action="store_true", help="File confirmed bugs as GitHub issues")

@@ -78,8 +78,8 @@ class LLMClient:
         self._client = OpenAI(
             base_url=PROVIDERS[self.provider],
             api_key=self.api_key or "ollama",  # Ollama ignores the key
-            timeout=120,
-            max_retries=2,
+            timeout=90,
+            max_retries=1,
         )
 
     def json_chat(self, system: str, user: str, images: list[Image.Image] | None = None) -> dict[str, Any]:
@@ -91,8 +91,13 @@ class LLMClient:
         last_err: Exception | None = None
         for _ in range(2):
             t0 = time.time()
+            extra: dict[str, Any] = {}
+            if self.provider == "ollama":
+                # Turn off long "thinking" traces: a playtest makes hundreds of calls.
+                extra["extra_body"] = {"reasoning_effort": "none"}
             resp = self._client.chat.completions.create(
-                model=self.model, messages=messages, temperature=self.temperature
+                model=self.model, messages=messages, temperature=self.temperature,
+                max_tokens=600, **extra,
             )
             self.usage.calls += 1
             self.usage.seconds += time.time() - t0

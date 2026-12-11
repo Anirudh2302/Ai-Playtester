@@ -16,7 +16,7 @@ def _ints(value: str | None) -> list[int]:
 @dataclass
 class RunConfig:
     llm_provider: str = field(default_factory=lambda: os.getenv("LLM_PROVIDER", "ollama"))
-    llm_model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "qwen3-vl:4b"))
+    llm_model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "qwen3-vl:4b-instruct"))
     llm_api_key: str = field(default_factory=lambda: os.getenv("LLM_API_KEY", ""))
     unity_build_path: str = field(default_factory=lambda: os.getenv("UNITY_BUILD_PATH", ""))
     bug_seed: list[int] = field(default_factory=lambda: _ints(os.getenv("BUG_SEED")))

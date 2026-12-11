@@ -28,7 +28,7 @@ conda activate playtester
 pip install -e ".[unity,dev]"
 playtest --build Builds/Windows/GlitchGarden.exe --bugs 1,2,5,8 --steps 600
 ```
-Ollama must be running with `qwen3-vl:4b` pulled. Add `--no-llm` for an explorer-only run.
+Ollama must be running with `qwen3-vl:4b-instruct` pulled. Add `--no-llm` for an explorer-only run.
 
 ## 5. Train the RL explorer (optional, GPU)
 ```powershell

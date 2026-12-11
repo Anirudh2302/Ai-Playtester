@@ -39,7 +39,7 @@ playtest --no-llm --bugs 1,2,3,4,5,6,8 --steps 1500     # explorer + oracles on 
 streamlit run dashboard/app.py
 ```
 
-With the local LLM (install [Ollama](https://ollama.com/download), then `ollama pull qwen3-vl:4b`):
+With the local LLM (install [Ollama](https://ollama.com/download), then `ollama pull qwen3-vl:4b-instruct`):
 
 ```bash
 playtest --bugs 1,2,4,5,8 --steps 600
