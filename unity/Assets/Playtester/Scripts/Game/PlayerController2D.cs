@@ -125,7 +125,10 @@ namespace Playtester
             {
                 var c = overlaps[i];
                 if (c == box || c.isTrigger || !c.enabled) continue;
-                if (c.gameObject.name == "tile" || c.gameObject.name == "door") { inside = true; break; }
+                if (c.gameObject.name != "tile" && c.gameObject.name != "door") continue;
+                // Resting contacts sink a little with a 15 Hz physics step; only deep overlap is clipping.
+                var d = box.Distance(c);
+                if (d.isOverlapped && -d.distance > 0.3f) { inside = true; break; }
             }
             insideFrames = inside ? insideFrames + 1 : 0;
             if (insideFrames >= 3) CurrentZone = "inside_geometry";
