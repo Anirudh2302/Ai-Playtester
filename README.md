@@ -5,9 +5,14 @@ each one, verifies it by replaying the inputs, and files a bug report**. It runs
 LLM (no paid API key), uses an ML-Agents reinforcement-learning explorer as a tool, and publishes
 every run to a public dashboard.
 
-> Status: early build (milestone M0 to M2). The agent, oracles, reports, benchmark harness and
-> dashboard run today against a Python mock of the demo game; the Unity game and ML-Agents bridge
-> are in `unity/` and are being tested next.
+**Live links**
+
+- Play the demo game in your browser: https://glitch-garden-playtester.vercel.app
+- Dashboard with real agent runs, clips and the benchmark: https://ai-playtester-kcfrgs2xwgfujxwwgbqsez.streamlit.app/
+
+> Status: the agent runs end to end on the Unity build (Windows, local Qwen3-VL 4B on Ollama,
+> ML-Agents PPO explorer trained for 2M steps). The web demo is the playable game only; the agent
+> itself runs locally, so unreleased builds never leave the machine.
 
 ## How it works
 
@@ -66,8 +71,21 @@ Unity: see [docs/unity-setup.md](docs/unity-setup.md).
 
 ## Evaluation
 
-`python scripts/benchmark.py --setups random,explorer,llm --runs 5` compares setups on recall,
-precision, time to first bug, coverage and compute. Results and analysis will be added here.
+Unity build, 12 seeded bugs, 3 runs x 1000 steps per setup (full table and analysis in
+[docs/evaluation](docs/evaluation/README.md)):
+
+| Setup | Recall | Precision | Tiles explored | Levels cleared |
+| --- | --- | --- | --- | --- |
+| random | 0.08 | 1.00 | 6.7 | 0 |
+| scripted explorer | 0.22 | 1.00 | 60.7 | 0 |
+| RL explorer (PPO + curiosity) | 0.22 | 1.00 | 130.3 | 2.67 |
+| **LLM agent (Qwen3-VL + RL tool + QA probes)** | **0.58** | 0.90 | 159.0 | 1.67 |
+| LLM agent, heuristic movement (ablation) | 0.61 | 1.00 | 117.7 | 1.33 |
+
+The LLM agent finds over twice as many bugs as RL exploration alone, because most seeded bugs need
+a deliberate interaction (pausing mid-air, picking up twice, opening a door from the wrong side)
+rather than just coverage. Bugs 11 and 12 were never found. Reproduce with
+`python scripts/benchmark.py --build Builds/Windows/GlitchGarden.exe --setups random,explorer,rl,llm,llm-heuristic --runs 3`.
 
 ## Ethics
 
