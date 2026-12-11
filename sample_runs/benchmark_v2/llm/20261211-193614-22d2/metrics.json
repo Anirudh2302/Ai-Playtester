@@ -1,0 +1,55 @@
+{
+  "run_id": "20261211-193614-22d2",
+  "game": "unity-glitch-garden",
+  "bug_seed": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+  ],
+  "llm": "ollama/qwen3-vl:4b-instruct",
+  "steps": 1000,
+  "decisions": 157,
+  "coverage_tiles": 180,
+  "levels_completed": 1,
+  "bugs_found": 8,
+  "bugs_confirmed": 0,
+  "bugs_by_kind": {
+    "crash": 1,
+    "softlock": 1,
+    "out_of_bounds": 1,
+    "clipping": 2,
+    "stuck": 1,
+    "logic": 2
+  },
+  "wall_seconds": 497.9,
+  "llm_usage": {
+    "calls": 170,
+    "prompt_tokens": 345910,
+    "completion_tokens": 24261,
+    "seconds": 468.2255220413208
+  },
+  "reflections": [
+    "Repeated exploration hasn't yielded new discoveries; the right side may be a dead end or requires a different strategy.",
+    "Stuck in repetitive exploration without progress; need to shift strategy to test mechanics or find exits.",
+    "Repeatedly testing the door without the key has not yielded progress; time to explore more areas for coins or hidden paths.",
+    "Stuck testing the same enemy repeatedly without progress; need to explore more areas for coins, platforms, or doors.",
+    "Stuck on the right side without progress, likely due to platform or coin placement issues or lack of key access. Need to reassess strategy.",
+    "Stuck in a repetitive pattern without progress; need to explore new areas or test different mechanics.",
+    "Stuck in the trap zone without collecting coins or progressing toward the exit; repeated testing of platforms may not be effective without exploring other areas.",
+    "Repeated exploration on the right side has not yielded new discoveries, suggesting the area may be fully explored or the coins/doors are elsewhere. Need to reassess strategy.",
+    "Stuck in a repetitive pattern; need to explore new areas or test different mechanics.",
+    "Stuck in a loop of testing the same platform area; need to explore new zones to find coins, doors, and platforms.",
+    "Stuck in a loop of testing the same platform; need to explore more areas to find coins, doors, or hidden mechanics.",
+    "Stuck in a loop of repetitive testing without progress; need to break the pattern and explore new areas.",
+    "Stuck in a repetitive pattern; need to explore beyond the center to find more coins and test new mechanics."
+  ]
+}

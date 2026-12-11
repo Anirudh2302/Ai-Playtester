@@ -1,0 +1,59 @@
+{
+  "run_id": "20261211-195926-e241",
+  "game": "unity-glitch-garden",
+  "bug_seed": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+  ],
+  "llm": "ollama/qwen3-vl:4b-instruct",
+  "steps": 1000,
+  "decisions": 121,
+  "coverage_tiles": 117,
+  "levels_completed": 2,
+  "bugs_found": 9,
+  "bugs_confirmed": 0,
+  "bugs_by_kind": {
+    "crash": 1,
+    "softlock": 2,
+    "out_of_bounds": 1,
+    "clipping": 2,
+    "stuck": 1,
+    "logic": 2
+  },
+  "wall_seconds": 419.3,
+  "llm_usage": {
+    "calls": 138,
+    "prompt_tokens": 273284,
+    "completion_tokens": 19733,
+    "seconds": 383.3986339569092
+  },
+  "reflections": [
+    "Repeated exploration on the right side hasn't yielded new discoveries, suggesting the area may be limited or the coins are already collected. Need to shift focus to other zones or mechanics.",
+    "Exploring the left side repeatedly without progress suggests it may be unproductive or blocked. I need to shift focus to other areas.",
+    "Stuck in a loop of investigating the white square without progress; likely a misdirection or visual glitch. Need to break the pattern and explore other areas.",
+    "Repeated exploration on the right side hasn't yielded progress; perhaps the area is static or requires a different strategy.",
+    "Exploring the right side repeatedly hasn't yielded results; perhaps the level's hidden elements are elsewhere or require a different strategy.",
+    "Stuck in repetitive left-side exploration without progress; need to break the loop and test more varied interactions.",
+    "Stuck on the right side due to repetitive probing; need to explore other zones or test different mechanics.",
+    "Repeatedly testing the enemy and coins without progress suggests the enemy or coins are not interactive or are already collected. Need to explore more of the level to find new objectives or paths.",
+    "Stuck due to lack of progress despite exploration; no coins collected, no key obtained, and no new areas accessed. Need to test core mechanics like jumping, interacting with objects, or triggering hidden paths.",
+    "Stuck in a loop of testing the same enemy and coins without progressing toward the exit or collecting more coins. Need to explore more areas to find new mechanics or paths.",
+    "Stuck in a loop of interacting with the same enemy and coins without progress; likely not the intended path to the exit or coins.",
+    "Stuck due to lack of progress despite exploration; no key found, no coins collected beyond one, and no doors or platforms tested. Need to shift focus to testing core mechanics or triggering hidden areas.",
+    "Stuck due to repetitive core mechanics testing without progressing toward the exit or collecting all coins. Need to explore more broadly.",
+    "Stuck in repetitive core mechanics testing; need to explore more of the level to find coins, doors, and platforms.",
+    "Stuck due to lack of progress despite exploration; no key collected, no coins beyond 1, and no doors unlocked. Need to test core mechanics or trigger hidden paths.",
+    "Stuck in repetitive core mechanics testing; need to explore more of the level to find coins, doors, and hidden areas.",
+    "Stuck in repetitive core mechanics tests; need to explore more of the level to find coins, doors, and hidden areas."
+  ]
+}

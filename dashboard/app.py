@@ -49,6 +49,7 @@ def load_runs() -> list[dict]:
             m["report_md"] = (d.parent / "report.md").read_text()
             m["decisions"] = [json.loads(x) for x in (d.parent / "decisions.jsonl").read_text().splitlines() if x]
             m["clip_base"] = str(d.parent / "clips") + "/"
+            m["setup"] = d.parent.parent.name if "benchmark" in str(d) else "single run"
             out.append(m)
     return out
 
@@ -64,7 +65,7 @@ if not runs:
 overview, detail, bench = st.tabs(["Overview", "Run detail", "Benchmark"])
 
 with overview:
-    df = pd.DataFrame([{k: r.get(k) for k in ("run_id", "game", "llm", "steps", "coverage_tiles",
+    df = pd.DataFrame([{k: r.get(k) for k in ("run_id", "setup", "llm", "steps", "coverage_tiles", "levels_completed",
                                              "bugs_found", "bugs_confirmed", "wall_seconds")} for r in runs])
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Runs", len(df))
@@ -98,14 +99,19 @@ with detail:
             st.info(r)
 
 with bench:
-    csvs = sorted((ROOT / "results").glob("*.csv"))
+    st.markdown("12 seeded bugs, 3 runs x 1000 steps per setup. Recall = share of seeded bugs found; "
+                "precision = share of reports that are real seeded bugs. Details: `docs/evaluation/README.md`.")
+    csvs = sorted((ROOT / "docs" / "evaluation").glob("benchmark_*.csv")) + sorted((ROOT / "results").glob("*.csv"))
+    csvs = [c for c in csvs if not c.stem.endswith("_raw")]
     if not csvs:
         st.info("Run `python scripts/benchmark.py` to produce results/benchmark.csv.")
     for c in csvs:
         b = pd.read_csv(c)
         st.subheader(c.stem)
-        agg = b.groupby("setup").agg(recall=("recall", "mean"), recall_sd=("recall", "std"),
-                                     precision=("precision", "mean"), coverage=("coverage_tiles", "mean"),
-                                     first_bug_step=("first_bug_step", "mean"), runs=("run", "count"))
+        cols = {"recall": ("recall", "mean"), "recall_sd": ("recall", "std"), "precision": ("precision", "mean"),
+                "coverage": ("coverage_tiles", "mean"), "runs": ("run", "count")}
+        if "levels_completed" in b:
+            cols["levels"] = ("levels_completed", "mean")
+        agg = b.groupby("setup").agg(**cols).sort_values("recall")
         st.dataframe(agg.round(3), use_container_width=True)
-        st.bar_chart(agg["recall"])
+        st.bar_chart(agg[["recall", "precision"]], stack=False)

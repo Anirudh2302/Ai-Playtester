@@ -1,0 +1,60 @@
+{
+  "run_id": "20261211-202113-d36a",
+  "game": "unity-glitch-garden",
+  "bug_seed": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+  ],
+  "llm": "ollama/qwen3-vl:4b-instruct",
+  "steps": 1000,
+  "decisions": 121,
+  "coverage_tiles": 117,
+  "levels_completed": 1,
+  "bugs_found": 13,
+  "bugs_confirmed": 0,
+  "bugs_by_kind": {
+    "crash": 1,
+    "softlock": 1,
+    "out_of_bounds": 1,
+    "clipping": 2,
+    "logic": 2,
+    "visual": 6
+  },
+  "wall_seconds": 401.4,
+  "llm_usage": {
+    "calls": 139,
+    "prompt_tokens": 275227,
+    "completion_tokens": 19068,
+    "seconds": 366.7281320095062
+  },
+  "reflections": [
+    "Repeated rightward exploration without progress suggests the right side may be blocked or lacks interactive elements. Need to reassess the environment for hidden paths or doors.",
+    "Repeatedly exploring the left side without progress suggests the area may be uninteresting or non-interactive. I need to shift focus to uncover more varied gameplay elements.",
+    "Repeatedly investigating the left side without progress suggests a lack of movement or interaction opportunities. The player is stuck in place, possibly due to a design flaw or lack of actionable elements.",
+    "Repeated exploration of the right side has not yielded new discoveries, suggesting the area may be fully explored or the goal is elsewhere. Need to reassess strategy.",
+    "Repeatedly investigating the right side without progress suggests the area may be uninteresting or non-interactive. I need to explore other directions or features.",
+    "Stuck on the left side due to repetitive exploration; no progress made. Need to shift focus to other areas.",
+    "Stuck on a checkerboard tile suggests it may be a placeholder or trap; no progress implies I should shift focus to other areas or test interactive elements.",
+    "Repeatedly testing the same tile without progress suggests the area is not interactive or the goal is elsewhere. Need to explore more broadly.",
+    "Stuck in repetitive exploration without progress; need to test interactive elements directly.",
+    "Repeatedly testing the right side without progress suggests the area may be non-interactive or the key is elsewhere. Need to explore other zones systematically.",
+    "Stuck on the right side without progress; may be due to lack of interaction or hidden triggers. Need to explore more systematically.",
+    "Stuck due to repetitive exploration without progress; need to test interactive elements or hidden paths.",
+    "Stuck due to repetitive testing without progress; need to explore new areas or interact with objects not yet tested.",
+    "Stuck in center due to repetitive testing; need to explore edges and walls for hidden triggers or exits.",
+    "Stuck in a repetitive test of the center and right side; no progress toward coins or exit. Need to explore more systematically or trigger hidden mechanics.",
+    "Repeatedly testing the same tile suggests a lack of progress; the central checkerboard may not be interactive. Need to explore other areas systematically.",
+    "Stuck in a loop of testing the same tiles without progress; need to explore more systematically.",
+    "Stuck in repetitive exploration without progress; need to test interactive elements directly."
+  ]
+}

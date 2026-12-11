@@ -1,0 +1,57 @@
+{
+  "run_id": "20261211-200607-a1cb",
+  "game": "unity-glitch-garden",
+  "bug_seed": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+  ],
+  "llm": "ollama/qwen3-vl:4b-instruct",
+  "steps": 1000,
+  "decisions": 114,
+  "coverage_tiles": 119,
+  "levels_completed": 1,
+  "bugs_found": 7,
+  "bugs_confirmed": 0,
+  "bugs_by_kind": {
+    "softlock": 2,
+    "out_of_bounds": 1,
+    "clipping": 2,
+    "logic": 2
+  },
+  "wall_seconds": 395.3,
+  "llm_usage": {
+    "calls": 131,
+    "prompt_tokens": 251313,
+    "completion_tokens": 17614,
+    "seconds": 359.08173656463623
+  },
+  "reflections": [
+    "Stuck on the right side without progress; may be missing a key mechanic or path.",
+    "Stuck in a repetitive pattern; need to explore beyond the center to find more coins, platforms, and doors.",
+    "Repeated exploration of the same areas suggests a loop or lack of progress; need to test new paths or mechanics.",
+    "Repeated center testing is inefficient; I need to explore edges and hidden areas for coins and mechanics.",
+    "Stuck in center area without progress; likely missing key or coin collection mechanics are not working as expected.",
+    "Stuck in a loop of testing center platforms without progress; need to explore edges or new zones.",
+    "Stuck in a loop of testing center platforms without progress; need to explore edges or new zones.",
+    "Repeatedly exploring the right edge without progress suggests the area may be unproductive or requires a different strategy. I should test other directions or interactions.",
+    "Stuck on the left edge without progress, likely due to repetitive testing without finding anything. Need to shift strategy.",
+    "Stuck on the left edge without progress, suggesting no hidden items or doors there. Need to explore other areas.",
+    "Stuck in a loop of edge exploration without progress; need to break the pattern and test core mechanics like doors or platforms.",
+    "Repeatedly testing the door without the key is redundant and not progressing toward the goal. I need to explore more areas to find coins, platforms, or keys.",
+    "Stuck on left edge without progress; may be missing a hidden path or trigger. Need to reassess strategy.",
+    "Stuck on the left edge without progress, likely due to repetitive exploration without finding anything. Need to shift strategy.",
+    "Stuck in a loop of left-edge exploration without progress; may be missing a key mechanic or hidden path.",
+    "Repeated exploration of the left edge hasn't yielded results, suggesting it may be unproductive or contain no hidden items. Time to shift focus.",
+    "Stuck in a loop of edge testing without progress; need to explore more central or interactive areas."
+  ]
+}

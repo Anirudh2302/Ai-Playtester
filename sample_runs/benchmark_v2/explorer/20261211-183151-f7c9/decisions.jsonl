@@ -1,0 +1,97 @@
+{"step": 6, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 3, "new_bugs": 0}
+{"step": 12, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 2, "new_bugs": 0}
+{"step": 18, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 4, "new_bugs": 0}
+{"step": 24, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 4, "new_bugs": 0}
+{"step": 30, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 4, "new_bugs": 0}
+{"step": 36, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 3, "new_bugs": 1}
+{"step": 42, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 2, "new_bugs": 0}
+{"step": 48, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 1, "new_bugs": 0}
+{"step": 54, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 60, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 66, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 72, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 102, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 8, "new_bugs": 1}
+{"step": 108, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 2, "new_bugs": 0}
+{"step": 114, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 1, "new_bugs": 0}
+{"step": 120, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 1, "new_bugs": 0}
+{"step": 126, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 1, "new_bugs": 0}
+{"step": 132, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 138, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 144, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 150, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 1, "new_bugs": 0}
+{"step": 156, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 162, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 168, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 2, "new_bugs": 0}
+{"step": 174, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 5, "new_bugs": 1}
+{"step": 180, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 186, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 1, "new_bugs": 0}
+{"step": 192, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 198, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 204, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 210, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 240, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 6, "new_bugs": 1}
+{"step": 246, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 252, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 258, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 264, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 294, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 300, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 306, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 312, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 342, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 348, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 354, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 360, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 390, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 396, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 402, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 408, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 438, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 444, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 450, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 456, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 486, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 492, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 498, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 504, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 534, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 540, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 546, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 552, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 582, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 588, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 594, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 600, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 630, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 636, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 642, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 648, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 678, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 684, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 690, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 696, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 726, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 732, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 738, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 744, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 774, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 780, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 786, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 792, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 822, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 828, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 834, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 840, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 870, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 876, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 882, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 888, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 918, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 924, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 930, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 936, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 966, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 972, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 978, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 984, "subgoal": null, "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}
+{"step": 1000, "subgoal": "recover from stall", "reasoning": null, "tool": "run_explorer", "actions": [], "new_cells": 0, "new_bugs": 0}

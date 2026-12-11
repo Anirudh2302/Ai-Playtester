@@ -1,0 +1,55 @@
+{
+  "run_id": "20261211-192752-c91a",
+  "game": "unity-glitch-garden",
+  "bug_seed": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+  ],
+  "llm": "ollama/qwen3-vl:4b-instruct",
+  "steps": 1000,
+  "decisions": 143,
+  "coverage_tiles": 159,
+  "levels_completed": 3,
+  "bugs_found": 6,
+  "bugs_confirmed": 0,
+  "bugs_by_kind": {
+    "softlock": 1,
+    "out_of_bounds": 1,
+    "clipping": 2,
+    "logic": 2
+  },
+  "wall_seconds": 451.2,
+  "llm_usage": {
+    "calls": 158,
+    "prompt_tokens": 312691,
+    "completion_tokens": 21867,
+    "seconds": 419.36057710647583
+  },
+  "reflections": [
+    "Repeated exploration on the right side hasn't yielded progress; perhaps the coins or platforms are elsewhere or require a different approach.",
+    "Stuck on left side; no coins or interactions found. Must shift strategy to test other areas.",
+    "Stuck testing the same square repeatedly; need to explore more areas to find coins, doors, or platforms.",
+    "Stuck exploring the right side without progress; may need to test other areas or interactions.",
+    "Stuck because repeated exploration of the right side hasn't yielded results; may need to test other areas or interactions.",
+    "Stuck in a loop testing the purple square without progress; need to explore more areas to find coins, keys, or exits.",
+    "Stuck in a loop of testing the purple square without progress; need to explore more areas to find coins, keys, or exits.",
+    "Repeated exploration of the right edge hasn't yielded progress; perhaps the level requires a different strategy or hidden trigger.",
+    "Stuck on the right edge without progress, likely due to a design trap or lack of collectibles. Need to reassess strategy.",
+    "Repeated exploration of the left side without progress suggests the area may be unproductive or requires a different strategy. I should test other zones or mechanics.",
+    "Stuck in central area without progress; may be missing key or path to exit.",
+    "Stuck in a loop of testing the central area without progress; need to explore edges or interact with environment objects.",
+    "Stuck on the right edge without progress, likely due to lack of interactive elements or hidden paths. Need to reassess strategy.",
+    "Repeatedly testing the right edge without progress suggests the area is either unexploitable or the coins/paths are elsewhere. Need to reassess strategy.",
+    "Stuck in a loop of edge testing without progress; no coins collected, no key acquired, and no exit found. Must shift focus to core mechanics or hidden paths."
+  ]
+}
