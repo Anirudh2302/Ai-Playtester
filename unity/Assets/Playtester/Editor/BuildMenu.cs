@@ -29,6 +29,9 @@ namespace Playtester.EditorTools
             PlayerSettings.defaultScreenWidth = 1320;
             PlayerSettings.defaultScreenHeight = 440;
             PlayerSettings.resizableWindow = true;
+            // Gzip with a JS fallback works on any static host (Vercel) without special headers.
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.decompressionFallback = true;
         }
 
         static void Build(BuildTarget target, string path)
@@ -58,6 +61,6 @@ namespace Playtester.EditorTools
         static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "../Builds/Windows/GlitchGarden.exe");
 
         [MenuItem("Playtester/Build WebGL (public demo)")]
-        static void BuildWebGL() => Build(BuildTarget.WebGL, "../Builds/WebGL");
+        static void BuildWebGL() => Build(BuildTarget.WebGL, "../web"); // committed and served by Vercel
     }
 }
