@@ -98,6 +98,8 @@ def build_graph(rt: Runtime):
         user = prompts.DECIDE.format(
             mission=cfg.mission, step=st.get("step", 0), max_steps=cfg.max_steps, state=_summary(s),
             coverage=rt.coverage.size, goals=st.get("goals", [])[-3:],
+            minimap=rt.coverage.minimap(*rt.obs.pos), frontier=rt.coverage.frontier_direction(*rt.obs.pos),
+            stall=st.get("stall", 0),
             recent=[e.get("subgoal") for e in st.get("log", [])[-4:]],
             reflections=st.get("reflections", [])[-2:],
             bugs=[b["title"] for b in rt.bugs.bugs.values()], max_actions=cfg.actions_per_decision * 2,
@@ -132,10 +134,12 @@ def build_graph(rt: Runtime):
         steps = st.get("step", 0)
         budget = cfg.actions_per_decision * 2
         actions: list[int] = []
-        if tool.get("name") == "reset_level":
-            rt.reset()
-        elif tool.get("name") == "load_checkpoint":
-            rt.reset(checkpoint=tool.get("checkpoint", "key"))
+        if tool.get("name") in ("reset_level", "load_checkpoint"):
+            # A reset costs a step and is followed by a short exploration, so the agent cannot
+            # loop on resets without spending its budget.
+            rt.reset(checkpoint=tool.get("checkpoint", "key") if tool["name"] == "load_checkpoint" else None)
+            steps += 1
+            actions = [rt.explorer.act(rt.obs.state, rt.coverage) for _ in range(cfg.actions_per_decision)]
         elif tool.get("name") == "run_explorer":
             n = min(int(tool.get("steps", cfg.actions_per_decision)), 60)
             for _ in range(n):

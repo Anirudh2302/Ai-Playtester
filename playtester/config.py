@@ -23,7 +23,7 @@ class RunConfig:
     mission: str = "Reach the level exit, collect every coin and try every platform, door and menu."
     max_steps: int = 300
     actions_per_decision: int = 6   # env steps executed per LLM decision
-    stall_steps: int = 25           # decisions without progress before reflecting
+    stall_steps: int = 4            # decisions without progress before reflecting
     use_llm: bool = True            # False = explorer-only smoke run (CI)
     policy: str = "explorer"        # policy used without the LLM: explorer | random
     out_dir: str = "runs"

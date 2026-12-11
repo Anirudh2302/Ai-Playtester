@@ -20,10 +20,15 @@ Keep "anomalies" empty unless you see something concrete."""
 
 DECIDE = """Mission: {mission}
 Step {step} of {max_steps}. Debug state: {state}
-Coverage: {coverage} tiles visited. Goal stack: {goals}
+Coverage: {coverage} tiles visited. Map of visited tiles (row 0 is the top):
+{minimap}
+Unexplored area is mostly to the {frontier}. Decisions in a row with no new tiles or bugs: {stall}
+Goal stack: {goals}
 Recent actions: {recent}
 Reflections so far: {reflections}
 Bugs already found (do not chase these again): {bugs}
+If the stall count is above 1, your last plan is not working: change direction, jump
+over the obstacle, or call a tool. Never repeat a plan that made no progress.
 Choose the next plan (at most {max_actions} actions in total)."""
 
 REFLECT = """You have made no progress for {stall} decisions.

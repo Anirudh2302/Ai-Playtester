@@ -28,6 +28,15 @@ class CoverageMap:
     def size(self) -> int:
         return len(self.visits)
 
+    def minimap(self, x: float, y: float, width: int = 44, height: int = 16) -> str:
+        """ASCII map of where the player has been: @ = player, + = visited, . = not yet visited."""
+        px, py = self.key(x, y)
+        rows = []
+        for r in range(height):
+            rows.append("".join("@" if (c, r) == (px, py) else "+" if (c, r) in self.visits else "."
+                                for c in range(width)))
+        return "\n".join(rows)
+
     def frontier_direction(self, x: float, y: float) -> str:
         """Point toward the side with fewer visited cells nearby."""
         cx, cy = self.key(x, y)

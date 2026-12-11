@@ -12,7 +12,7 @@ class FakeLLM:
 
     def json_chat(self, system, user, images=None):
         self.usage.calls += 1
-        if "no progress" in user:
+        if "Write a short reflection" in user:
             return {"reflection": "stuck at a wall", "new_subgoal": "explore left", "tool": {"name": "reset_level"}}
         if self.usage.calls % 5 == 0:
             return {"subgoal": "explore", "tool": {"name": "run_explorer", "steps": 20}}

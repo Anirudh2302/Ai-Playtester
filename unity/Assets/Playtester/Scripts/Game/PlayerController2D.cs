@@ -28,6 +28,9 @@ namespace Playtester
             box = GetComponent<BoxCollider2D>();
             rb.freezeRotation = true;
             rb.gravityScale = 40f / 9.81f;
+            // 15 Hz physics + fast falls tunnelled the player into the floor; sweep collisions instead.
+            rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+            rb.interpolation = RigidbodyInterpolation2D.Interpolate;
             rb.interpolation = RigidbodyInterpolation2D.Interpolate;
         }
 
