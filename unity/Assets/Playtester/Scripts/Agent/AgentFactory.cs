@@ -44,6 +44,7 @@ namespace Playtester
                 cs.Width = 528;
                 cs.Height = 176;
                 cs.Grayscale = false;
+                cs.RuntimeCameraEnable = true; // ML-Agents disables the sensor camera by default; keep it on screen
             }
 
             Agent = player.AddComponent<PlaytesterAgent>();
