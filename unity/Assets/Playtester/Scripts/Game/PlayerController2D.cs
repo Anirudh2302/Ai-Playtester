@@ -74,7 +74,7 @@ namespace Playtester
             if (jump && Grounded) v.y = jumpSpeed;
             rb.linearVelocity = v;
 
-            if (transform.position.y < gs.Bounds.yMin - 2f && !BugFlags.On(BugFlags.NoKillPlane)) Die("fell");
+            if (transform.position.y < gs.Bounds.yMin - 1f && !BugFlags.On(BugFlags.NoKillPlane)) Die("fell");
         }
 
         public void Die(string cause)
@@ -110,11 +110,25 @@ namespace Playtester
             if (z != null && z.zoneName == CurrentZone) CurrentZone = "main";
         }
 
+        int insideFrames;
+        readonly Collider2D[] overlaps = new Collider2D[8];
+
         void LateUpdate()
         {
-            // Inside solid geometry (e.g. pushed into the ceiling) is reported as its own zone.
-            var hit = Physics2D.OverlapBox(transform.position, box.size * 0.5f, 0f);
-            if (hit != null && hit.gameObject != gameObject && !hit.isTrigger) CurrentZone = "inside_geometry";
+            // Inside solid level geometry (e.g. pushed into the ceiling) is reported as its own zone.
+            // Only static level tiles count, the probe is the inner half of the collider, and it must
+            // persist for a few frames so a fast landing or a moving platform is not reported.
+            var b = box.bounds;
+            int n = Physics2D.OverlapBox((Vector2)b.center, (Vector2)b.size * 0.5f, 0f, new ContactFilter2D().NoFilter(), overlaps);
+            bool inside = false;
+            for (int i = 0; i < n; i++)
+            {
+                var c = overlaps[i];
+                if (c == box || c.isTrigger || !c.enabled) continue;
+                if (c.gameObject.name == "tile" || c.gameObject.name == "door") { inside = true; break; }
+            }
+            insideFrames = inside ? insideFrames + 1 : 0;
+            if (insideFrames >= 3) CurrentZone = "inside_geometry";
             else if (CurrentZone == "inside_geometry") CurrentZone = "main";
         }
     }

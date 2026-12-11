@@ -45,6 +45,7 @@ namespace Playtester
             Cam.clearFlags = CameraClearFlags.SolidColor;
 
             hud = gameObject.AddComponent<HUD>();
+            gameObject.AddComponent<FrameCost>();
             hud.Build(Cam);
 
             var p = new GameObject("Player");

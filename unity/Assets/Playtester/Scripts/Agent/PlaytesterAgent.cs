@@ -78,7 +78,7 @@ namespace Playtester
                 ["x"] = p.x - 0.4f, ["y"] = level.Height - (p.y + 0.45f), ["vx"] = v.x, ["vy"] = -v.y,
                 ["on_ground"] = player.Grounded, ["level"] = 1, ["coins"] = gs.Coins, ["has_key"] = gs.HasKey,
                 ["deaths"] = gs.Deaths, ["paused"] = gs.Paused, ["crashed"] = gs.Crashed,
-                ["level_complete"] = gs.LevelComplete, ["fps"] = 1f / Mathf.Max(Time.smoothDeltaTime, 1e-4f),
+                ["level_complete"] = gs.LevelComplete, ["fps"] = FrameCost.Fps,
                 ["zone"] = player.CurrentZone, ["errors"] = new List<string>(gs.Errors),
                 ["events"] = new List<Dictionary<string, object>>(gs.Events), ["step"] = stepCount,
                 ["bounds"] = new Dictionary<string, object>
