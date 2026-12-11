@@ -1,0 +1,16 @@
+setup,run,found_ids,recall,precision,coverage_tiles,llm_calls,seconds,note
+random,0,4,0.083,1.0,5,0,66.7,
+random,1,4,0.083,1.0,10,0,66.7,
+random,2,4,0.083,1.0,5,0,66.7,
+explorer,0,1 2 4,0.25,1.0,51,0,67.1,
+explorer,1,1 2 4,0.25,1.0,71,0,67.8,
+explorer,2,2 4,0.167,1.0,60,0,67.1,
+rl,0,1 6 8,0.25,1.0,132,0,66.9,
+rl,1,1 6 8,0.25,1.0,143,0,67.1,
+rl,2,1 8,0.167,1.0,116,0,66.8,
+llm,0,1 2 4 6 7 10,0.5,1.0,159,158,456.4,
+llm,1,1 2 3 4 5 6 7 10,0.667,1.0,180,170,502.5,
+llm,2,1 2 4 5 6 7 10,0.583,0.78,138,151,463.1,rescored: 'white block placeholder texture' (2 distinct titles) is not bug 9
+llm-heuristic,0,1 2 4 5 6 7 9 10,0.667,1.0,117,139,406.9,bug 9: 'Purple checkerboard texture suggests a missing or placeholder sprite'
+llm-heuristic,1,1 2 3 4 5 6 7 10,0.667,1.0,117,138,424.1,
+llm-heuristic,2,1 2 4 6 7 10,0.5,1.0,119,131,400.6,
