@@ -1,7 +1,7 @@
 # Train the RL explorer on your PC:
-#   mlagents-learn config/explorer_ppo.yaml --env=Builds/Windows/GlitchGarden.exe --run-id=explorer_v2 \
+#   mlagents-learn config/explorer_ppo.yaml --env=Builds/Windows/GlitchGarden.exe --run-id=explorer_v3 \
 #     --env-args -nocamera -training
-# Then copy results/explorer_v2/Playtester.onnx to models/explorer.onnx
+# Then copy results/explorer_v3/Playtester.onnx to models/explorer.onnx
 # (and to unity/Assets/Playtester/Resources/explorer.onnx for in-game demo play with -explorer).
 behaviors:
   Playtester:
