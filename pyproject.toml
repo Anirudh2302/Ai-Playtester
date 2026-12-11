@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-unity = ["mlagents-envs==1.1.0"]
+unity = ["mlagents-envs==1.1.0", "onnxruntime"]
 train = ["mlagents==1.1.0"]
 store = ["supabase>=2"]
 tracing = ["langfuse>=2"]
