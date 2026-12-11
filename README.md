@@ -16,13 +16,47 @@ every run to a public dashboard.
 
 ## How it works
 
+### System
+
+```mermaid
+flowchart LR
+  subgraph PC["Developer PC (everything runs locally)"]
+    direction LR
+    Build["Unity build<br/>Glitch Garden<br/>12 seeded bugs behind flags"]
+    Bridge["ML-Agents bridge<br/>camera frame, vector obs,<br/>JSON debug state (side channel)"]
+    Agent["LangGraph agent<br/>decide / act / assess / reflect"]
+    LLM["Qwen3-VL 4B<br/>on Ollama"]
+    RL["RL explorer<br/>PPO + curiosity (ONNX)"]
+    Probes["QA probes<br/>pause mid-air, double pickup,<br/>door from the wrong side ..."]
+    Oracles["Rule oracles<br/>crash, OOB, clipping, stuck,<br/>softlock, FPS, logic"]
+    Report["Reporter<br/>dedupe, clips, report.md,<br/>bugs.json, GitHub issues"]
+    Build <--> Bridge <--> Agent
+    Agent -- screenshot + state --> LLM
+    LLM -- plan or tool call --> Agent
+    Agent -- tool --> RL
+    Agent -- tool --> Probes
+    Agent -- every step --> Oracles
+    Oracles --> Report
+  end
+  Report -- sample runs + benchmark CSV --> Repo["GitHub repo"]
+  Repo --> Dash["Streamlit dashboard<br/>(public, read-only)"]
+  Repo --> Web["Vercel: playable<br/>WebGL demo"]
 ```
-decide ──> act ──> assess ──> decide ...
-  │          │        └─ no progress for N steps ──> reflect ──> act
-  │          └─ every env step: rule oracles + coverage map + clip buffer
-  └─ vision LLM reads the screenshot + debug state, returns a plan or a tool call
-                                   ...budget spent ──> report: dedupe, replay-verify, clips, issues
+
+### Agent loop
+
+```mermaid
+flowchart LR
+  D["decide<br/>LLM reads screenshot, minimap,<br/>frontier, untried probes"] --> A["act<br/>move, RL explorer,<br/>probe, reset"]
+  A --> S["assess<br/>oracles + coverage<br/>+ progress check"]
+  S -- progress --> D
+  S -- "stalled 4 decisions" --> R["reflect<br/>write a lesson,<br/>run next untried probe"] --> A
+  S -- "budget spent" --> E["report"]
 ```
+
+Every environment step runs the rule oracles, updates the coverage map and keeps a rolling clip
+buffer, so a finding comes with a GIF and the input sequence that led to it. Replay verification
+of findings runs on the Python mock today; on the Unity build it is the next step.
 
 | Part | What it does |
 | --- | --- |
