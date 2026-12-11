@@ -13,7 +13,7 @@ dependencies = [
   "openai>=1.40",
   "numpy",
   "pillow",
-  "opencv-python-headless",
+  "opencv-python-headless<4.12",  # 4.12+ needs numpy 2, ML-Agents needs numpy<1.24
   "pydantic>=2",
   "python-dotenv",
   "requests",
