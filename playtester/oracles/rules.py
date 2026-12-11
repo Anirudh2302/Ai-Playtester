@@ -32,8 +32,12 @@ class Finding:
     @property
     def signature(self) -> str:
         """Used to deduplicate: same kind of bug in the same area is the same bug."""
+        zone_only = self.kind in {"crash", "performance", "out_of_bounds", "softlock"} or (
+            self.kind == "clipping" and self.zone != "inside_geometry")  # a named forbidden room is one bug
+        if zone_only:
+            return f"{self.kind}:{self.zone}"
         cell = (int(self.position[0] // 4), int(self.position[1] // 4))
-        return f"{self.kind}:{self.zone}:{cell}" if self.kind not in {"crash", "performance", "out_of_bounds", "softlock"} else f"{self.kind}:{self.zone}"
+        return f"{self.kind}:{self.zone}:{cell}"
 
 
 class OracleSuite:
