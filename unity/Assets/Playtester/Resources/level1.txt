@@ -12,3 +12,15 @@
 #@.....C....W....#..N...FFFF..C..X..K.D.RE.#
 ########..###########.######################
 ########..##################################
+zone sealed_room 13 10 16 11
+zone trap 21 12 21 12
+zone particle_garden 24 9 27 11
+tp key 34 11
+tp door_right 39 11
+tp cursed_coin 31 11
+tp enemy 18 11
+tp trap 21 11
+tp garden 23 11
+tp upper_platform 23 6
+tp moving_platform 22 3
+tp pit 8 11

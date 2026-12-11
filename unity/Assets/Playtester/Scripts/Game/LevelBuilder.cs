@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Playtester
 {
     /// <summary>
-    /// Builds "Glitch Garden" level 1 from Resources/level1.txt at runtime. The same map drives the
+    /// Builds a "Glitch Garden" level from Resources/level{N}.txt at runtime. The same map drives the
     /// Python mock game, so the agent and oracles see identical layouts in both.
     /// Legend: # wall, W wall with seeded collider gap, C coin, X cursed coin, K key, D door, E exit,
     /// F particle garden, M moving platform, N enemy, R checkpoint, @ spawn.
@@ -16,23 +16,60 @@ namespace Playtester
         public Vector2 Spawn { get; private set; }
         public Vector2 KeyCheckpoint { get; private set; }
 
-        // Debug teleports for QA (must match TELEPORTS in playtester/env/base.py): name -> (col, row from top).
-        static readonly System.Collections.Generic.Dictionary<string, Vector2Int> TeleportTiles =
-            new System.Collections.Generic.Dictionary<string, Vector2Int>
-            {
-                ["key"] = new Vector2Int(34, 11), ["door_right"] = new Vector2Int(39, 11),
-                ["cursed_coin"] = new Vector2Int(31, 11), ["enemy"] = new Vector2Int(18, 11),
-                ["trap"] = new Vector2Int(21, 11), ["garden"] = new Vector2Int(23, 11),
-                ["upper_platform"] = new Vector2Int(23, 6), ["moving_platform"] = new Vector2Int(22, 3),
-            };
+        // Which level file to load: Resources/level{N}.txt. Set with "-level N" on the command line (default 1).
+        public static int CurrentLevel = 1;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ReadLevelArg()
+        {
+            CurrentLevel = 1;
+            var args = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+                if (args[i] == "-level" && int.TryParse(args[i + 1], out var n) && n > 0) CurrentLevel = n;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // Browser demo: ?level=2 in the page URL.
+            var m = System.Text.RegularExpressions.Regex.Match(Application.absoluteURL ?? "", @"[?&]level=(\d+)");
+            if (m.Success && int.TryParse(m.Groups[1].Value, out var lv) && lv > 0) CurrentLevel = lv;
+#endif
+        }
+
+        // Named zones and debug teleports come from the level file's footer, so each level carries its own
+        // QA hooks (the Python side reads the same file): "zone name c0 r0 c1 r1" and "tp name col row",
+        // tiles counted from the top-left.
+        readonly System.Collections.Generic.Dictionary<string, Vector2Int> teleportTiles =
+            new System.Collections.Generic.Dictionary<string, Vector2Int>();
+        readonly System.Collections.Generic.List<(string name, int c0, int r0, int c1, int r1)> zones =
+            new System.Collections.Generic.List<(string, int, int, int, int)>();
 
         public bool TryTeleport(string name, out Vector2 at)
         {
             at = Spawn;
-            if (name == null || !TeleportTiles.TryGetValue(name, out var t)) return false;
+            if (name == null || !teleportTiles.TryGetValue(name, out var t)) return false;
             at = TileCenter(t.x, t.y);
             return true;
         }
+
+        void Load(int level)
+        {
+            var asset = Resources.Load<TextAsset>("level" + level);
+            if (asset == null) { Debug.LogWarning("Playtester: level" + level + " not found, using level1"); asset = Resources.Load<TextAsset>("level1"); }
+            var rows = new System.Collections.Generic.List<string>();
+            teleportTiles.Clear(); zones.Clear();
+            foreach (var raw in asset.text.Replace("\r", "").Split('\n'))
+            {
+                var line = raw.Trim();
+                if (line.Length == 0) continue;
+                var f = line.Split(' ');
+                if (f[0] == "zone" && f.Length == 6)
+                    zones.Add((f[1], int.Parse(f[2]), int.Parse(f[3]), int.Parse(f[4]), int.Parse(f[5])));
+                else if (f[0] == "tp" && f.Length == 4)
+                    teleportTiles[f[1]] = new Vector2Int(int.Parse(f[2]), int.Parse(f[3]));
+                else
+                    rows.Add(line);
+            }
+            Map = rows.ToArray();
+        }
+
         public float[,] Solid { get; private set; }
 
         Transform root;
@@ -42,7 +79,7 @@ namespace Playtester
 
         public void Build()
         {
-            Map = Resources.Load<TextAsset>("level1").text.Replace("\r", "").Trim().Split('\n');
+            Load(CurrentLevel);
             if (root) Destroy(root.gameObject);
             root = new GameObject("Level").transform;
             Solid = new float[Width, Height];
@@ -92,10 +129,11 @@ namespace Playtester
             BugFlags.Changed += ApplyBugs;
 
             // Named zones the playtester reports (same rectangles as the Python mock).
-            ZoneRect("sealed_room", 13, 10, 16, 11);
-            ZoneRect("trap", 21, 12, 21, 12);
-            var garden = ZoneRect("particle_garden", 24, 9, 27, 11);
-            garden.AddComponent<ParticleGarden>();
+            foreach (var z in zones)
+            {
+                var go = ZoneRect(z.name, z.c0, z.r0, z.c1, z.r1);
+                if (z.name == "particle_garden") go.AddComponent<ParticleGarden>();
+            }
         }
 
         void ApplyBugs()

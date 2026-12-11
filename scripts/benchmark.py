@@ -28,6 +28,7 @@ def main() -> None:
     p.add_argument("--seeds", default="", help="Explicit run seeds, e.g. 2 or 0,2 (overrides --runs)")
     p.add_argument("--steps", type=int, default=1500)
     p.add_argument("--build", default="")
+    p.add_argument("--level", type=int, default=1, help="2 = held-out level the agent was never trained on")
     p.add_argument("--model", default="")
     p.add_argument("--out", default="results/benchmark.csv")
     a = p.parse_args()
@@ -36,8 +37,8 @@ def main() -> None:
     rows = []
     for setup in a.setups.split(","):
         for run in ([int(x) for x in a.seeds.split(",")] if a.seeds else range(a.runs)):
-            cfg = RunConfig(bug_seed=seeded, max_steps=a.steps, seed=run, unity_build_path=a.build,
-                            out_dir=f"runs/benchmark/{setup}", use_llm=setup.startswith("llm"),
+            cfg = RunConfig(bug_seed=seeded, max_steps=a.steps, seed=run, unity_build_path=a.build, level=a.level,
+                            out_dir=f"runs/benchmark/{setup}" + (f"-level{a.level}" if a.level != 1 else ""), use_llm=setup.startswith("llm"),
                             policy={"random": "random", "rl": "rl"}.get(setup, "explorer"))
             if setup == "llm-heuristic":  # ablation: LLM with the heuristic explorer instead of RL
                 cfg.policy = "heuristic"
@@ -52,7 +53,7 @@ def main() -> None:
             bugs = json.loads(Path(summary["dir"], "bugs.json").read_text())
             s = score(bugs, seeded)
             first = min((b["step"] for b in bugs if any(SEEDED[i][1](b) for i in seeded)), default=None)
-            row = {"setup": setup, "run": run, "model": summary["llm"], **{k: s[k] for k in
+            row = {"setup": setup, "level": a.level, "run": run, "model": summary["llm"], **{k: s[k] for k in
                    ("seeded", "found", "recall", "reported", "precision")},
                    "found_ids": " ".join(map(str, s["found_ids"])), "first_bug_step": first,
                    "reproduced": summary["bugs_confirmed"],

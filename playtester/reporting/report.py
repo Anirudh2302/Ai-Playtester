@@ -34,7 +34,8 @@ def verify_repro(bug: dict[str, Any], cfg, env=None) -> bool:
     else:
         from ..env.mock_game import MockPlatformer
 
-        env, own_env = MockPlatformer(cfg.bug_seed, seed=cfg.seed, render=False), True
+        env, own_env = MockPlatformer(cfg.bug_seed, seed=cfg.seed, render=False,
+                                      level=getattr(cfg, "level", 1)), True
     oracles = OracleSuite()
     try:
         env.reset(checkpoint=bug["replay"]["checkpoint"])
@@ -78,7 +79,7 @@ def write_run(rt, final: dict[str, Any]) -> dict[str, Any]:
 
     usage = asdict(rt.llm.usage) if rt.llm is not None and hasattr(rt.llm, "usage") else {}
     metrics = {
-        "run_id": run_id, "game": rt.env.name, "bug_seed": cfg.bug_seed,
+        "run_id": run_id, "game": rt.env.name, "level": getattr(cfg, "level", 1), "bug_seed": cfg.bug_seed,
         "llm": f"{cfg.llm_provider}/{cfg.llm_model}" if cfg.use_llm else f"none ({cfg.policy} policy)",
         "steps": final.get("step", 0), "decisions": final.get("decisions", 0),
         "coverage_tiles": rt.coverage.size, "levels_completed": rt.levels_completed,

@@ -31,27 +31,23 @@ class GameEnv(Protocol):
     def close(self) -> None: ...
 
 
-def make_env(build_path: str = "", bug_seed: list[int] | None = None, seed: int = 0) -> GameEnv:
+def make_env(build_path: str = "", bug_seed: list[int] | None = None, seed: int = 0, level: int = 1) -> GameEnv:
     """Unity build if a path is given, otherwise the pure-Python mock game."""
     if build_path:
         from .unity_env import UnityGameEnv
 
-        return UnityGameEnv(build_path, bug_seed or [], seed=seed)
+        return UnityGameEnv(build_path, bug_seed or [], seed=seed, level=level)
     from .mock_game import MockPlatformer
 
-    return MockPlatformer(bug_seed or [], seed=seed)
+    return MockPlatformer(bug_seed or [], seed=seed, level=level)
 
 
-# Debug teleports a QA tester would use (same tiles in the Unity level and the mock): name -> (col, row),
+# Debug teleports for level 1 (each level file defines its own; see levels.py): name -> (col, row),
 # row 0 at the top. Teleporting restarts the level at that spot.
-TELEPORTS: dict[str, tuple[int, int]] = {
-    "key": (34, 11),              # two tiles left of the key
-    "door_right": (39, 11),       # the far side of the locked door
-    "cursed_coin": (31, 11),      # just left of the X coin
-    "enemy": (18, 11),            # two tiles left of the patrolling enemy
-    "trap": (21, 11),             # above the one-tile hole in the floor
-    "garden": (23, 11),           # entrance of the particle garden
-    "upper_platform": (23, 6),    # on the high platform
-    "moving_platform": (22, 3),   # on top of the moving platform
-}
+def _level1_teleports() -> dict[str, tuple[int, int]]:
+    from .levels import load_level
 
+    return dict(load_level(1).teleports)
+
+
+TELEPORTS: dict[str, tuple[int, int]] = _level1_teleports()

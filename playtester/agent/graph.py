@@ -246,7 +246,7 @@ def run_playtest(cfg: RunConfig, env: GameEnv | None = None, llm: Any = None) ->
     """Run one playtest and write its outputs. Returns the run summary."""
     from ..reporting.report import write_run
 
-    env = env or make_env(cfg.unity_build_path, cfg.bug_seed, cfg.seed)
+    env = env or make_env(cfg.unity_build_path, cfg.bug_seed, cfg.seed, cfg.level)
     if llm is None and cfg.use_llm:
         from ..llm import make_client
 

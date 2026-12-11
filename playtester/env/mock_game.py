@@ -10,26 +10,11 @@ import random
 
 from PIL import Image, ImageDraw
 
-from .base import ACTIONS, TELEPORTS, Observation
+from .base import ACTIONS, Observation
+from .levels import load_level
 
-LEVEL = [
-    "############################################",
-    "#..........................................#",
-    "#..........................................#",
-    "#..........................................#",
-    "#..........................................#",
-    "#..........................................#",
-    "#.......................C..................#",
-    "#.....................######...............#",
-    "#..........................................#",
-    "#...........######......FFFF..........D....#",
-    "#...........W....#......FFFF..........D....#",
-    "#@.....C....W....#......FFFF..C..X..K.D..E.#",
-    "########..###########.######################",
-    "########..##################################",
-]
-SEALED_ZONE = (13, 10, 16, 11)  # x0, y0, x1, y1 (tiles): unreachable room behind wall W
-TRAP_COL = 21
+# Unity-only objects (enemy, moving platform, checkpoint) are not simulated by the mock.
+UNITY_ONLY = {"N": ".", "M": ".", "R": "."}
 DT = 1 / 15
 GRAVITY, JUMP_V, RUN_V = 40.0, -17.0, 6.0
 PW, PH = 0.8, 0.9
@@ -39,22 +24,28 @@ TILE = 24
 class MockPlatformer:
     name = "mock-glitch-garden"
 
-    def __init__(self, bug_seed: list[int] | None = None, seed: int = 0, render: bool = True):
+    def __init__(self, bug_seed: list[int] | None = None, seed: int = 0, render: bool = True, level: int = 1):
         self.bugs = set(bug_seed or [])
+        self.level = level
+        if level != 1:
+            self.name = f"mock-glitch-garden-level{level}"
         self.render_frames = render
         self.rng = random.Random(seed)
         self.reset()
 
     # ------------------------------------------------------------------ lifecycle
-    def reset(self, level: int = 1, checkpoint: str | None = None) -> Observation:
-        self.grid = [list(r) for r in LEVEL]
+    def reset(self, level: int | None = None, checkpoint: str | None = None) -> Observation:
+        self.level = level or self.level
+        lv = load_level(self.level)
+        self.zones, self.teleports = lv.zones, lv.teleports
+        self.grid = [[UNITY_ONLY.get(c, c) for c in r] for r in lv.rows]
         self.h, self.w = len(self.grid), len(self.grid[0])
-        sx, sy = next((x, y) for y, r in enumerate(LEVEL) for x, c in enumerate(r) if c == "@")
+        sx, sy = next((x, y) for y, r in enumerate(self.grid) for x, c in enumerate(r) if c == "@")
         self.grid[sy][sx] = "."
         self.spawn = (sx + 0.1, sy + 0.1)
         self.x, self.y = self.spawn
-        if checkpoint in TELEPORTS:  # start there; deaths still respawn at the normal spawn
-            c, r = TELEPORTS[checkpoint]
+        if checkpoint in self.teleports:  # start there; deaths still respawn at the normal spawn
+            c, r = self.teleports[checkpoint]
             self.x, self.y = (c + 0.1, r + 0.1)
         self.vx = self.vy = 0.0
         self.on_ground = False
@@ -102,7 +93,10 @@ class MockPlatformer:
         return any(self._solid(tx, ty) for tx, ty in self._overlapping(x, y))
 
     def _in_trap(self) -> bool:
-        return int(self.x + PW / 2) == TRAP_COL and self.y > 11.5
+        if "trap" not in self.zones:
+            return False
+        c0, r0, c1, _ = self.zones["trap"]
+        return c0 <= int(self.x + PW / 2) <= c1 and self.y > r0 - 0.5
 
     # ------------------------------------------------------------------ step
     def step(self, action: int) -> Observation:
@@ -201,14 +195,17 @@ class MockPlatformer:
 
     # ------------------------------------------------------------------ observation
     def _zone(self) -> str:
-        x0, y0, x1, y1 = SEALED_ZONE
         cx, cy = self.x + PW / 2, self.y + PH / 2
-        if x0 <= cx <= x1 + 1 and y0 <= cy <= y1 + 1:
-            return "sealed_room"
+        if "sealed_room" in self.zones:
+            x0, y0, x1, y1 = self.zones["sealed_room"]
+            if x0 <= cx <= x1 + 1 and y0 <= cy <= y1 + 1:
+                return "sealed_room"
         if self._in_trap():
             return "trap"
-        if self._tile(int(cx), int(cy)) == "F" or (23 <= cx <= 28 and 8.5 <= cy <= 12):
-            return "particle_garden"
+        if "particle_garden" in self.zones:
+            x0, y0, x1, y1 = self.zones["particle_garden"]  # one tile of margin around the garden
+            if self._tile(int(cx), int(cy)) == "F" or (x0 - 1 <= cx <= x1 + 1 and y0 - 0.5 <= cy <= y1 + 1):
+                return "particle_garden"
         return "main"
 
     def _fps(self) -> float:

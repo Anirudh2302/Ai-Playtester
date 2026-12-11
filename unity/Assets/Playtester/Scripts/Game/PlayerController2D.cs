@@ -86,7 +86,8 @@ namespace Playtester
             gs.Emit("death", "cause", cause);
             var target = spawn;
             // Seeded bug 11: after the first death the respawn point is placed over the pit.
-            if (respawnedOnce && BugFlags.On(BugFlags.RespawnInHazard)) target = spawn + new Vector2(7.5f, 0f);
+            if (respawnedOnce && BugFlags.On(BugFlags.RespawnInHazard))
+                target = Bootstrap.I.Level.TryTeleport("pit", out var pit) ? pit : spawn + new Vector2(7.5f, 0f);
             respawnedOnce = true;
             transform.position = target;
             rb.linearVelocity = Vector2.zero;

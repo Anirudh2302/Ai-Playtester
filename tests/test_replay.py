@@ -50,3 +50,16 @@ def test_unverifiable_findings_stay_unconfirmed():
     assert verify_repro(bug(source="vision"), CFG, env) is False  # vision-only finding
     env.crashed_hard = True
     assert verify_repro(bug(), CFG, env) is False  # game process is gone
+
+
+def test_held_out_level_has_the_same_qa_hooks():
+    from playtester.env.levels import load_level
+
+    l1, l2 = load_level(1), load_level(2)
+    assert len(l2.rows) == len(l1.rows) and len(l2.rows[0]) == len(l1.rows[0])  # same obs size
+    assert set(l2.zones) == set(l1.zones) and set(l2.teleports) == set(l1.teleports)
+    assert l2.rows != l1.rows
+    for name, (c, r) in l2.teleports.items():  # every teleport lands in open space
+        assert l2.rows[r][c] in ".CXKNR", (name, l2.rows[r][c])
+    for ch in "@WCXKDEFMNR":  # every object type is placed
+        assert any(ch in row for row in l2.rows), ch

@@ -44,16 +44,19 @@ class UnityGameEnv:
     name = "unity-glitch-garden"
 
     def __init__(self, build_path: str, bug_seed: list[int], seed: int = 0, time_scale: float = 1.0,
-                 worker_id: int = 0, graphics: bool = True):
+                 worker_id: int = 0, graphics: bool = True, level: int = 1):
         from mlagents_envs.environment import UnityEnvironment
         from mlagents_envs.side_channel.engine_configuration_channel import EngineConfigurationChannel
 
+        self.level = level
+        if level != 1:
+            self.name = f"unity-glitch-garden-level{level}"
         self.channel = _make_channel()
         engine = EngineConfigurationChannel()
         self.env = UnityEnvironment(
             file_name=build_path, seed=seed, worker_id=worker_id, no_graphics=not graphics,
             side_channels=[self.channel, engine],
-            additional_args=["-bugs", ",".join(map(str, bug_seed))] if bug_seed else [],
+            additional_args=(["-bugs", ",".join(map(str, bug_seed))] if bug_seed else []) + ["-level", str(level)],
         )
         engine.set_configuration_parameters(width=1320, height=440, time_scale=time_scale, target_frame_rate=60)
         self.env.reset()

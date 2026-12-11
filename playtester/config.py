@@ -28,3 +28,4 @@ class RunConfig:
     policy: str = "explorer"        # policy used without the LLM: explorer | random
     out_dir: str = "runs"
     seed: int = 0
+    level: int = 1                  # which level file to play; 2 is held out (never trained or tuned on)
