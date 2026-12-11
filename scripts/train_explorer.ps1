@@ -20,7 +20,7 @@ if ($LASTEXITCODE -ne 0) { Fail "trainer install failed" }
 if ($LASTEXITCODE -ne 0) { Fail "the trainer does not import" }
 
 $extra = @()
-if (Test-Path "results\explorer") { $extra += "--resume" }
+if (Test-Path "results\explorer\Playtester\checkpoint.pt") { $extra += "--resume" } else { $extra += "--force" }
 Write-Host "Training... watch 'Mean Reward' go up. Progress also at http://localhost:6006 if you run tensorboard." -ForegroundColor Cyan
 & $learn config/explorer_ppo.yaml --env=Builds/Windows/GlitchGarden.exe --run-id=explorer --num-envs=4 @extra --env-args -nocamera -training
 if (-not (Test-Path "results\explorer\Playtester.onnx")) { Fail "training did not produce results\explorer\Playtester.onnx" }
