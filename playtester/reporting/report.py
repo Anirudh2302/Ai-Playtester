@@ -61,7 +61,7 @@ def write_run(rt, final: dict[str, Any]) -> dict[str, Any]:
     usage = asdict(rt.llm.usage) if rt.llm is not None and hasattr(rt.llm, "usage") else {}
     metrics = {
         "run_id": run_id, "game": rt.env.name, "bug_seed": cfg.bug_seed,
-        "llm": f"{cfg.llm_provider}/{cfg.llm_model}" if cfg.use_llm else "none (explorer only)",
+        "llm": f"{cfg.llm_provider}/{cfg.llm_model}" if cfg.use_llm else f"none ({cfg.policy} policy)",
         "steps": final.get("step", 0), "decisions": final.get("decisions", 0),
         "coverage_tiles": rt.coverage.size, "levels_completed": rt.levels_completed,
         "bugs_found": len(bugs), "bugs_confirmed": sum(b["reproduced"] for b in bugs),
