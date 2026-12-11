@@ -57,7 +57,9 @@ namespace Playtester
             Player = p.AddComponent<PlayerController2D>();
             Player.spawn = Level.Spawn;
 
-            AgentFactory.Attach(p, Cam);
+#if !UNITY_WEBGL
+            AgentFactory.Attach(p, Cam); // the browser demo is for humans: no ML-Agents bridge there
+#endif
         }
 
         /// <summary>Rebuild the level and put the player at the spawn or a named checkpoint.</summary>

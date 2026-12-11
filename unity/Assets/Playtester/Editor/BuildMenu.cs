@@ -37,6 +37,8 @@ namespace Playtester.EditorTools
             if (!PlayerSettings.WebGL.emscriptenArgs.Contains("-lembind"))
                 PlayerSettings.WebGL.emscriptenArgs = (PlayerSettings.WebGL.emscriptenArgs + " -lembind").Trim();
 #pragma warning restore 618
+            // Strip unused package code (App UI's TextMate bindings) so its embind library is never linked.
+            PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.WebGL, ManagedStrippingLevel.High);
         }
 
         static void Build(BuildTarget target, string path)
