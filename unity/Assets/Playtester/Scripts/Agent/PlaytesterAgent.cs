@@ -54,7 +54,8 @@ namespace Playtester
                     sensor.AddObservation(SolidAt(cx + dx, cy + dy));
 
             if (training) RewardFromEvents();
-            if (Academy.Instance.IsCommunicatorOn) AgentFactory.Channel.SendState(MiniJson.Write(BuildState()));
+            // The trainer (mlagents-learn) does not read the debug state, so skip it while training.
+            if (Academy.Instance.IsCommunicatorOn && !training) AgentFactory.Channel.SendState(MiniJson.Write(BuildState()));
             GameState.I.Events.Clear();
         }
 
