@@ -108,7 +108,8 @@ def build_graph(rt: Runtime):
         except Exception as err:  # model offline or unparseable: fall back, but record it
             plan = {"tool": {"name": "run_explorer", "steps": cfg.actions_per_decision},
                     "reasoning": f"LLM error, using explorer: {err}"[:200]}
-        tool_name = (plan.get("tool") or {}).get("name", "?")
+        tool = plan.get("tool") if isinstance(plan.get("tool"), dict) else {}
+        tool_name = tool.get("name") or f"plan x{len(plan.get('plan') or [])}"
         print(f"[step {st.get('step', 0)}/{cfg.max_steps}] {time.time() - t_call:4.1f}s  {tool_name:<16} "
               f"{(plan.get('subgoal') or plan.get('reasoning') or '')[:70]}  | bugs so far: {len(rt.bugs.bugs)}",
               flush=True)
