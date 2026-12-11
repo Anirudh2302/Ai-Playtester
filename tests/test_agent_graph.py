@@ -55,3 +55,14 @@ def test_probes_find_action_specific_bugs(tmp_path):
     bugs = json.loads((tmp_path / summary["run_id"] / "bugs.json").read_text())
     s = score(bugs, [4, 5, 6])
     assert s["found_ids"] == [4, 5, 6], bugs
+
+
+class StringToolLLM(FakeLLM):
+    def json_chat(self, system, user, images=None):
+        self.usage.calls += 1
+        return {"subgoal": "x", "tool": "run_explorer", "plan": [{"action": "right", "repeat": 3}]}
+
+
+def test_string_tool_does_not_crash(tmp_path):
+    cfg = RunConfig(max_steps=120, out_dir=str(tmp_path), use_llm=True)
+    assert run_playtest(cfg, llm=StringToolLLM())["steps"] >= 120

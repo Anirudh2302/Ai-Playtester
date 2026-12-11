@@ -131,7 +131,7 @@ def build_graph(rt: Runtime):
 
     def act(st: AgentState) -> AgentState:
         plan = st.get("pending") or {}
-        tool = plan.get("tool") or {}
+        tool = plan.get("tool") if isinstance(plan.get("tool"), dict) else {}  # models sometimes send a string
         before_cells, before_bugs = rt.coverage.size, len(rt.bugs.bugs)
         steps = st.get("step", 0)
         budget = cfg.actions_per_decision * 2
@@ -196,7 +196,7 @@ def build_graph(rt: Runtime):
                     stall=st.get("stall", 0), probes_todo=untried(st.get("probes_done", [])), mission=cfg.mission, state=_summary(rt.obs.state),
                     recent=[e.get("subgoal") for e in st.get("log", [])[-5:]]))
                 text = out.get("reflection") or text
-                tool = out.get("tool") or tool
+                tool = out["tool"] if isinstance(out.get("tool"), dict) else tool
                 goals = st.get("goals", []) + ([out["new_subgoal"]] if out.get("new_subgoal") else [])
             except Exception:
                 goals = st.get("goals", [])
@@ -269,8 +269,10 @@ def run_playtest(cfg: RunConfig, env: GameEnv | None = None, llm: Any = None) ->
     rt = Runtime(cfg=cfg, env=env, llm=llm, explorer=explorer)
     rt.reset()
     graph = build_graph(rt)
-    final = graph.invoke({"step": 0, "goals": [], "reflections": [], "log": []},
-                         {"recursion_limit": cfg.max_steps * 4 + 50})
-    summary = write_run(rt, final)
-    env.close()
+    try:  # always release the game process, or a crash here leaves Unity and Python waiting forever
+        final = graph.invoke({"step": 0, "goals": [], "reflections": [], "log": []},
+                             {"recursion_limit": cfg.max_steps * 4 + 50})
+        summary = write_run(rt, final)
+    finally:
+        env.close()
     return summary

@@ -43,7 +43,11 @@ def main() -> None:
             if a.model:
                 cfg.llm_model = a.model
             t0 = time.time()
-            summary = run_playtest(cfg)
+            try:
+                summary = run_playtest(cfg)
+            except Exception as err:  # keep benchmarking; record the failure
+                print(f"RUN FAILED: {setup} run {run}: {err!r}")
+                continue
             bugs = json.loads(Path(summary["dir"], "bugs.json").read_text())
             s = score(bugs, seeded)
             first = min((b["step"] for b in bugs if any(SEEDED[i][1](b) for i in seeded)), default=None)
@@ -54,12 +58,16 @@ def main() -> None:
                    "llm_calls": summary["llm_usage"].get("calls", 0), "seconds": round(time.time() - t0, 1)}
             rows.append(row)
             print(row)
-    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    with open(a.out, "w", newline="") as f:
+            _write(a.out, rows)  # after every run, so a later failure loses nothing
+    print("Wrote", a.out)
+
+
+def _write(out: str, rows: list[dict]) -> None:
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-    print("Wrote", a.out)
 
 
 if __name__ == "__main__":
