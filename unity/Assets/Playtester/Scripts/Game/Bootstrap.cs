@@ -71,6 +71,12 @@ namespace Playtester
             hud.ResetTimer();
         }
 
+        void LateUpdate()
+        {
+            // Fit the whole level on screen whatever the window shape.
+            Cam.orthographicSize = Mathf.Max(Level.Height / 2f + 0.4f, (Level.Width / 2f + 0.4f) / Cam.aspect);
+        }
+
         void Update()
         {
             // Keyboard play when no agent is driving (agents set this flag through the side channel).
