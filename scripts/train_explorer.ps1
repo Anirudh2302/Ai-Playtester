@@ -14,7 +14,7 @@ if (-not (Test-Path $py)) { Fail "run scripts\setup_windows.ps1 first" }
 if (-not (Test-Path "Builds\Windows\GlitchGarden.exe")) { Fail "build the game first (Playtester > Build Windows)" }
 
 Write-Host "Checking the ML-Agents trainer install (PyTorch, ~1 GB the first time)..." -ForegroundColor Cyan
-& $py -m pip install -q -e ".[unity,train]"
+& $py -m pip install --timeout 120 --retries 10 -e ".[unity,train]"
 if ($LASTEXITCODE -ne 0) { Fail "trainer install failed" }
 & $py -c "import mlagents.trainers.learn, torch; print('trainer OK, torch', torch.__version__)"
 if ($LASTEXITCODE -ne 0) { Fail "the trainer does not import" }
