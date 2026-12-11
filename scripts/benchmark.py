@@ -55,6 +55,8 @@ def main() -> None:
             row = {"setup": setup, "run": run, "model": summary["llm"], **{k: s[k] for k in
                    ("seeded", "found", "recall", "reported", "precision")},
                    "found_ids": " ".join(map(str, s["found_ids"])), "first_bug_step": first,
+                   "reproduced": summary["bugs_confirmed"],
+                   "levels_completed": summary.get("levels_completed", 0),
                    "coverage_tiles": summary["coverage_tiles"], "steps": summary["steps"],
                    "llm_calls": summary["llm_usage"].get("calls", 0), "seconds": round(time.time() - t0, 1)}
             rows.append(row)

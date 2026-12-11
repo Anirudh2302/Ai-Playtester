@@ -13,22 +13,40 @@ SEVERITY = {"crash": "critical", "softlock": "high", "out_of_bounds": "high", "c
             "stuck": "medium", "logic": "medium", "performance": "low", "visual": "low"}
 
 
-def verify_repro(bug: dict[str, Any], cfg) -> bool:
-    """Replay the recorded inputs on a fresh build; the bug is confirmed if the same oracle fires."""
-    if bug["source"] != "rule" or cfg.unity_build_path:  # Unity replays run in the dedicated repro job
-        return False
-    from ..env.mock_game import MockPlatformer
+MAX_REPLAY = 1500  # longer input histories are not worth replaying at report time
 
-    env = MockPlatformer(cfg.bug_seed, seed=cfg.seed, render=False)
-    env.reset(checkpoint=bug["replay"]["checkpoint"])
+
+def verify_repro(bug: dict[str, Any], cfg, env=None) -> bool:
+    """Replay the recorded inputs from the same start; the bug is confirmed if the same oracle fires.
+
+    On the mock a fresh game is built. On a Unity build the run's own game process is reused: it is
+    reset to the bug's start point (spawn or debug checkpoint) and fed the same actions, so the
+    finding has to come back from the game itself, not from the agent's memory. Findings made only
+    by the vision model (no rule oracle) are left unverified.
+    """
+    actions = bug["replay"]["actions"]
+    if bug["source"] != "rule" or not actions or len(actions) > MAX_REPLAY:
+        return False
+    own_env = False
+    if cfg.unity_build_path:
+        if env is None or getattr(env, "crashed_hard", False):
+            return False  # the game process is gone (a hard crash): nothing to replay on
+    else:
+        from ..env.mock_game import MockPlatformer
+
+        env, own_env = MockPlatformer(cfg.bug_seed, seed=cfg.seed, render=False), True
     oracles = OracleSuite()
     try:
-        for a in bug["replay"]["actions"]:
+        env.reset(checkpoint=bug["replay"]["checkpoint"])
+        for a in actions:
             obs = env.step(a)
             if any(f.kind == bug["kind"] for f in oracles.check(obs.step, a, obs.state)):
                 return True
+    except Exception:
+        return False
     finally:
-        env.close()
+        if own_env:
+            env.close()
     return False
 
 
@@ -50,7 +68,7 @@ def write_run(rt, final: dict[str, Any]) -> dict[str, Any]:
     for sig, b in rt.bugs.bugs.items():
         b = dict(b)
         b["severity"] = SEVERITY.get(b["kind"], "low")
-        b["reproduced"] = verify_repro(b, cfg)
+        b["reproduced"] = verify_repro(b, cfg, rt.env)
         b["seconds_to_find"] = round(rt.bug_times.get(sig, 0.0), 2)
         safe = sig.replace(":", "_").replace(" ", "").replace("(", "").replace(")", "").replace(",", "-")
         b["clip"] = save_clip(rt.clips.get(sig, []), out / "clips" / f"{safe}.gif")
