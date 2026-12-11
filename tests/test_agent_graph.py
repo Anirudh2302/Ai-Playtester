@@ -1,0 +1,35 @@
+"""Runs the full LangGraph loop with a scripted fake LLM, so no model or GPU is needed."""
+import json
+
+from playtester.agent import run_playtest
+from playtester.config import RunConfig
+from playtester.llm.client import LLMUsage, extract_json
+
+
+class FakeLLM:
+    def __init__(self):
+        self.usage = LLMUsage()
+
+    def json_chat(self, system, user, images=None):
+        self.usage.calls += 1
+        if "no progress" in user:
+            return {"reflection": "stuck at a wall", "new_subgoal": "explore left", "tool": {"name": "reset_level"}}
+        if self.usage.calls % 5 == 0:
+            return {"subgoal": "explore", "tool": {"name": "run_explorer", "steps": 20}}
+        return {"scene": "platformer", "anomalies": [], "subgoal": "go right",
+                "plan": [{"action": "right", "repeat": 4}, {"action": "right_jump", "repeat": 1}]}
+
+
+def test_llm_agent_runs_and_writes_reports(tmp_path):
+    cfg = RunConfig(bug_seed=[2, 8], max_steps=400, out_dir=str(tmp_path), use_llm=True)
+    summary = run_playtest(cfg, llm=FakeLLM())
+    assert summary["steps"] >= 400
+    assert summary["llm_usage"]["calls"] > 10
+    bugs = json.loads((tmp_path / summary["run_id"] / "bugs.json").read_text())
+    assert any(b["kind"] == "out_of_bounds" for b in bugs)
+    assert (tmp_path / summary["run_id"] / "report.md").exists()
+
+
+def test_extract_json_handles_fences_and_think_tags():
+    assert extract_json('<think>hm</think>Sure:\n```json\n{"a": 1}\n```') == {"a": 1}
+    assert extract_json('blah {"b": {"c": 2}} trailing') == {"b": {"c": 2}}

@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+runs/
+*.egg-info/
+# Unity
+unity/[Ll]ibrary/
+unity/[Tt]emp/
+unity/[Oo]bj/
+unity/[Bb]uild/
+unity/[Bb]uilds/
+unity/[Ll]ogs/
+unity/[Uu]ser[Ss]ettings/
+unity/*.csproj
+unity/*.sln
+results/
