@@ -31,7 +31,6 @@ namespace Playtester
             // 15 Hz physics + fast falls tunnelled the player into the floor; sweep collisions instead.
             rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
             rb.interpolation = RigidbodyInterpolation2D.Interpolate;
-            rb.interpolation = RigidbodyInterpolation2D.Interpolate;
         }
 
         /// <summary>Queue one action for the next physics step.</summary>
