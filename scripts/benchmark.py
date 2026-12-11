@@ -2,7 +2,8 @@
 
 Examples:
   python scripts/benchmark.py --setups random,explorer --runs 5 --steps 1500          # mock game, no GPU
-  python scripts/benchmark.py --setups random,explorer,llm --build Builds/Windows/GlitchGarden.exe
+  python scripts/benchmark.py --setups random,explorer,rl,llm --build Builds/Windows/GlitchGarden.exe
+Setups: random | explorer (heuristic) | rl (trained PPO) | llm (Qwen + RL tool) | llm-heuristic (ablation)
 """
 from __future__ import annotations
 
@@ -36,7 +37,9 @@ def main() -> None:
         for run in range(a.runs):
             cfg = RunConfig(bug_seed=seeded, max_steps=a.steps, seed=run, unity_build_path=a.build,
                             out_dir=f"runs/benchmark/{setup}", use_llm=setup.startswith("llm"),
-                            policy="random" if setup == "random" else "explorer")
+                            policy={"random": "random", "rl": "rl"}.get(setup, "explorer"))
+            if setup == "llm-heuristic":  # ablation: LLM with the heuristic explorer instead of RL
+                cfg.policy = "heuristic"
             if a.model:
                 cfg.llm_model = a.model
             t0 = time.time()

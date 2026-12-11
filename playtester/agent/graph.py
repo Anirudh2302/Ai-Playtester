@@ -230,16 +230,20 @@ def run_playtest(cfg: RunConfig, env: GameEnv | None = None, llm: Any = None) ->
         from ..llm import make_client
 
         llm = make_client(cfg.llm_provider, cfg.llm_model, cfg.llm_api_key)
+    # Movement policy: "random", "explorer" (heuristic) or "rl" (trained PPO model). With the LLM on,
+    # it is the policy behind the run_explorer tool: "rl" if a trained model exists, else heuristic.
     explorer = HeuristicExplorer(seed=cfg.seed)
     if cfg.policy == "random" and not cfg.use_llm:
         from .random_policy import RandomPolicy
 
         explorer = RandomPolicy(seed=cfg.seed)
-    elif cfg.unity_build_path:
+    elif cfg.policy == "rl" or (cfg.use_llm and cfg.unity_build_path and cfg.policy != "heuristic"):
         from .rl_explorer import RLExplorer
 
         if RLExplorer.available():
             explorer = RLExplorer()
+        elif cfg.policy == "rl":
+            raise SystemExit("No trained model at models/explorer.onnx: run scripts/train_explorer.ps1 first")
     rt = Runtime(cfg=cfg, env=env, llm=llm, explorer=explorer)
     rt.reset()
     graph = build_graph(rt)
