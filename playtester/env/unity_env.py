@@ -69,8 +69,13 @@ class UnityGameEnv:
         vector = None
         if len(steps) > 0:
             for o in steps.obs:
-                if o.ndim == 4:  # (agents, H, W, C) camera sensor
-                    self.last_frame = Image.fromarray((o[0] * 255).clip(0, 255).astype(np.uint8))
+                if o.ndim == 4:  # camera sensor: (agents, C, H, W) in ML-Agents 4 / mlagents-envs 1.x
+                    img = o[0]
+                    if img.shape[0] in (1, 3) and img.shape[-1] not in (1, 3):
+                        img = np.transpose(img, (1, 2, 0))  # channel-first -> H, W, C
+                    if img.shape[-1] == 1:
+                        img = np.repeat(img, 3, axis=-1)
+                    self.last_frame = Image.fromarray((img * 255).clip(0, 255).astype(np.uint8))
                 elif o.ndim == 2:
                     vector = o[0].tolist()
         state = dict(self.channel.latest)
