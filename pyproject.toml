@@ -21,7 +21,7 @@ dependencies = [
 
 [project.optional-dependencies]
 unity = ["mlagents-envs==1.1.0", "onnxruntime"]
-train = ["mlagents==1.1.0"]
+train = ["mlagents==1.1.0", "torch==2.2.2", "setuptools<81"]  # mlagents 1.1 needs pkg_resources and was built for torch 2.1-2.2
 store = ["supabase>=2"]
 tracing = ["langfuse>=2"]
 dev = ["pytest"]

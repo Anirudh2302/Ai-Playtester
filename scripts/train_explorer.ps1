@@ -13,11 +13,11 @@ $learn = Join-Path $envDir "Scripts\mlagents-learn.exe"
 if (-not (Test-Path $py)) { Fail "run scripts\setup_windows.ps1 first" }
 if (-not (Test-Path "Builds\Windows\GlitchGarden.exe")) { Fail "build the game first (Playtester > Build Windows)" }
 
-if (-not (Test-Path $learn)) {
-    Write-Host "Installing the ML-Agents trainer (PyTorch, ~1 GB, one time only)..." -ForegroundColor Cyan
-    & $py -m pip install -e ".[unity,train]"
-    if ($LASTEXITCODE -ne 0) { Fail "trainer install failed" }
-}
+Write-Host "Checking the ML-Agents trainer install (PyTorch, ~1 GB the first time)..." -ForegroundColor Cyan
+& $py -m pip install -q -e ".[unity,train]"
+if ($LASTEXITCODE -ne 0) { Fail "trainer install failed" }
+& $py -c "import mlagents.trainers.learn, torch; print('trainer OK, torch', torch.__version__)"
+if ($LASTEXITCODE -ne 0) { Fail "the trainer does not import" }
 
 $extra = @()
 if (Test-Path "results\explorer") { $extra += "--resume" }
