@@ -55,8 +55,10 @@ namespace Playtester
             rb.simulated = !gs.Paused && !gs.Crashed;
             if (!rb.simulated) return;
 
-            Grounded = Physics2D.BoxCast(rb.position, box.size * 0.95f, 0f, Vector2.down, 0.08f,
-                ~LayerMask.GetMask("Ignore Raycast")).collider != null;
+            Grounded = false;
+            var size = Vector2.Scale(box.size, transform.lossyScale) * 0.95f;
+            foreach (var h in Physics2D.BoxCastAll(rb.position, size, 0f, Vector2.down, 0.08f))
+                if (h.collider != box && !h.collider.isTrigger) { Grounded = true; break; }
 
             float move = 0f; bool jump = false;
             if (!InputLocked)
