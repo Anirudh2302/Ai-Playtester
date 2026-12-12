@@ -103,8 +103,14 @@ with bench:
                 "precision = share of reports that are real seeded bugs. Details: `docs/evaluation/README.md`.")
     TITLES = {"benchmark_unity_v2": "Level 1 (trained and tuned on), 12 seeded bugs",
               "benchmark_unity_level2": "Level 2 (held out: never trained or tuned on), 12 seeded bugs",
-              "benchmark_unity_v3_level1": "Level 1 rerun with the replay check"}
-    csvs = sorted((ROOT / "docs" / "evaluation").glob("benchmark_*.csv")) + sorted((ROOT / "results").glob("*.csv"))
+              "benchmark_unity_v3_level1": "Level 1 rerun with the replay check",
+              "benchmark3d_unity_v6": "3D: Glitch City (Unity, URP), 12 seeded 3D bugs, final agent",
+              "benchmark3d_unity_v5": "3D: Glitch City, all setups (v5, before the player-mask check)",
+              "benchmark3d_unity_v1": "3D: Glitch City, first run of the agent (v1, before fixes)"}
+    csvs = (sorted((ROOT / "docs" / "evaluation").glob("benchmark_*.csv"))
+            + [ROOT / "docs" / "evaluation" / f"{k}.csv" for k in TITLES if k.startswith("benchmark3d")]
+            + sorted((ROOT / "results").glob("*.csv")))
+    csvs = [c for c in csvs if c.exists() and not c.stem.endswith("_raw")]
     csvs = [c for c in csvs if not c.stem.endswith("_raw")]
     order = list(TITLES)
     csvs.sort(key=lambda c: order.index(c.stem) if c.stem in order else len(order))
@@ -113,8 +119,9 @@ with bench:
     for c in csvs:
         b = pd.read_csv(c)
         st.subheader(TITLES.get(c.stem, c.stem))
+        coverage = "coverage_tiles" if "coverage_tiles" in b else "coverage_cells"
         cols = {"recall": ("recall", "mean"), "recall_sd": ("recall", "std"), "precision": ("precision", "mean"),
-                "coverage": ("coverage_tiles", "mean"), "runs": ("run", "count")}
+                "coverage": (coverage, "mean"), "runs": ("run", "count")}
         if "levels_completed" in b:
             cols["levels"] = ("levels_completed", "mean")
         if "reproduced" in b:
