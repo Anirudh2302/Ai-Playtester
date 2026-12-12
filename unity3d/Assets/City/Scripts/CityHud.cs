@@ -17,17 +17,17 @@ namespace GlitchCity
             box ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleLeft };
             big ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             small ??= new GUIStyle(GUI.skin.label);
-            box.fontSize = Mathf.RoundToInt(20 * u);
+            box.fontSize = Mathf.RoundToInt(30 * u);   // readable after the agent's 512x288 downscale
             box.padding = new RectOffset((int)(12 * u), (int)(12 * u), (int)(6 * u), (int)(6 * u));
             big.fontSize = Mathf.RoundToInt(56 * u);
             small.fontSize = Mathf.RoundToInt(15 * u);
 
-            GUI.Box(new Rect(12 * u, 12 * u, 430 * u, 40 * u),
+            GUI.Box(new Rect(12 * u, 12 * u, 640 * u, 56 * u),
                     $"Coins {game.coins}    Key {(game.hasKey ? "yes" : "no")}    {game.zone}", box);
 
             string use = game.NearbyUse();
             if (use != null && !game.paused)
-                GUI.Box(new Rect(Screen.width / 2f - 160 * u, Screen.height - 110 * u, 320 * u, 40 * u), "[E] " + use, box);
+                GUI.Box(new Rect(Screen.width / 2f - 260 * u, Screen.height - 130 * u, 520 * u, 56 * u), "[E] " + use, box);
 
             if (!PlaytesterHost.AgentConnected)
                 GUI.Label(new Rect(12 * u, Screen.height - 34 * u, 900 * u, 26 * u),

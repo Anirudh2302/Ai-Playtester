@@ -224,8 +224,7 @@ namespace GlitchCity
 
         static void BuildEnvironment()
         {
-            var sun = Object.FindFirstObjectByType<Light>();
-            if (sun == null || sun.type != LightType.Directional) sun = new GameObject("Sun").AddComponent<Light>();
+            var sun = new GameObject("Sun").AddComponent<Light>();   // the City scene starts empty
             sun.type = LightType.Directional;
             sun.intensity = 1.6f;
             sun.color = new Color(1f, 0.96f, 0.9f);

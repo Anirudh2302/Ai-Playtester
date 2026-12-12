@@ -220,6 +220,8 @@ namespace AiPlaytester
                             game.ResetGame(MiniJson.GetString(args, "checkpoint"), MiniJson.GetInt(args, "seed"));
                         });
                         if (error != null) { Fail(reply, error); break; }
+                        // a few frozen frames (dt = 0) so lighting, probes and cameras settle before the first picture
+                        for (int k = 0; k < 3; k++) yield return null;
                         yield return new WaitForEndOfFrame();
                         Run(reply, () => Observation(1000.0 / Math.Max(1, captureFramerate)));
                         break;

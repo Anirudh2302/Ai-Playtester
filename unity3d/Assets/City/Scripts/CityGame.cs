@@ -22,7 +22,7 @@ namespace GlitchCity
 
         public static CityGame Instance { get; private set; }
 
-        public CityLayout layout;
+        [NonSerialized] public CityLayout layout;
         CityObjects city;
         public PlayerController3D player;
         readonly HashSet<int> bugs = new HashSet<int>();

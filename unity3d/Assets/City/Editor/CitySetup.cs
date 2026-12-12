@@ -107,15 +107,20 @@ namespace GlitchCity.EditorTools
                 {
                     m.EnableKeyword("_EMISSION");
                     m.SetColor("_EmissionColor", s.emission);
-                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
                 }
                 EditorUtility.SetDirty(m);
             }
 
-            // Bug 9: a material left on a shader the render pipeline cannot draw. URP shows it magenta, the classic
-            // "pink material" bug after a pipeline upgrade.
-            var broken = Shader.Find("Standard") ?? Shader.Find("Hidden/InternalErrorShader");
-            LoadOrCreate($"{MatDir}/billboard_broken.mat", broken);
+            // Bug 9: the billboard's texture reference is lost and the placeholder shows: the magenta and black
+            // "missing texture" checker. (A material on a shader URP cannot draw is pink only in the Editor and in
+            // development builds; release builds skip drawing it, so that version of the bug just hides the board.)
+            var broken = LoadOrCreate($"{MatDir}/billboard_broken.mat", lit);
+            broken.SetTexture("_BaseMap", MissingTextureChecker());
+            broken.SetColor("_BaseColor", Color.white);
+            broken.SetFloat("_Smoothness", .2f);
+            broken.SetFloat("_Metallic", 0f);
+            broken.SetTextureScale("_BaseMap", new Vector2(4f, 2.2f));
+            EditorUtility.SetDirty(broken);
 
             var hdr = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexDir}/sky.hdr");
             var skyShader = hdr != null ? Shader.Find("Skybox/Panoramic") : Shader.Find("Skybox/Procedural");
@@ -123,6 +128,25 @@ namespace GlitchCity.EditorTools
             if (hdr != null) { sky.SetTexture("_MainTex", hdr); sky.SetFloat("_Exposure", 1.1f); }
             EditorUtility.SetDirty(sky);
             AssetDatabase.SaveAssets();
+        }
+
+        static Texture2D MissingTextureChecker()
+        {
+            string path = $"{MatDir}/missing_texture.png";
+            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (existing != null) return existing;
+            var tex = new Texture2D(64, 64, TextureFormat.RGB24, false);
+            for (int y = 0; y < 64; y++)
+                for (int x = 0; x < 64; x++)
+                    tex.SetPixel(x, y, ((x / 16) + (y / 16)) % 2 == 0 ? new Color(1f, 0f, 1f) : Color.black);
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.filterMode = FilterMode.Point;
+            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
         static Material LoadOrCreate(string path, Shader shader)
