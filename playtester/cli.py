@@ -20,6 +20,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--policy", default="explorer", help="Without the LLM: explorer | random")
     p.add_argument("--file-issues", action="store_true", help="File confirmed bugs as GitHub issues")
     p.add_argument("--upload", action="store_true", help="Upload the run to Supabase")
+    p.add_argument("--game3d", default="", help="3D game over the playtester protocol: 'mock' (built-in town), "
+                   "'connect' (a game already running with the SDK), or a path to a build to launch")
+    p.add_argument("--port", type=int, default=7777, help="Protocol port for --game3d")
     p.add_argument("--fail-on", default="", help="Exit 1 if bugs of these kinds are found, e.g. crash,softlock")
     a = p.parse_args(argv)
 
@@ -37,9 +40,14 @@ def main(argv: list[str] | None = None) -> None:
     cfg.use_llm = not a.no_llm
     cfg.policy = a.policy
 
-    from .agent import run_playtest
+    if a.game3d:
+        from .agent3d.graph import run_playtest3d
 
-    summary = run_playtest(cfg)
+        summary = run_playtest3d(cfg, open_game3d(a.game3d, a.port, cfg))
+    else:
+        from .agent import run_playtest
+
+        summary = run_playtest(cfg)
     print(json.dumps({k: v for k, v in summary.items() if k != "reflections"}, indent=2))
 
     bugs = json.loads(open(f"{summary['dir']}/bugs.json").read())
@@ -55,6 +63,21 @@ def main(argv: list[str] | None = None) -> None:
     fail_kinds = {k for k in a.fail_on.split(",") if k}
     if any(b["kind"] in fail_kinds for b in bugs):
         raise SystemExit(1)
+
+
+def open_game3d(game: str, port: int, cfg: RunConfig):
+    """Connect to a 3D game over the protocol: the built-in mock town, a running game, or a build to launch."""
+    from .env.protocol_env import ProtocolEnv
+
+    if game == "mock":
+        from .env.mock3d import MockTown3D
+        from .sdk.server import ProtocolServer
+
+        server = ProtocolServer(MockTown3D()).serve_in_background()
+        return ProtocolEnv(bug_seed=cfg.bug_seed, port=server.port, connect_timeout=10)
+    if game == "connect":
+        return ProtocolEnv(bug_seed=cfg.bug_seed, port=port)
+    return ProtocolEnv(build_path=game, bug_seed=cfg.bug_seed, port=port, level=cfg.level)
 
 
 if __name__ == "__main__":

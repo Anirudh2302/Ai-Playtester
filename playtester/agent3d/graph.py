@@ -1,0 +1,254 @@
+"""The 3D playtesting agent: the same decide -> act -> assess -> reflect loop as the 2D agent, over the protocol.
+
+Tools: `explore` (frontier explorer), `probe` (targeted QA probes at a point of interest), `go_to` (debug teleport),
+or a short action plan. Rule oracles watch every step; the vision model adds visual findings.
+"""
+from __future__ import annotations
+
+import json
+import time
+from collections import deque
+from dataclasses import dataclass, field
+from typing import Any
+
+from langgraph.graph import END, StateGraph
+from PIL import Image
+
+from ..agent.graph import AgentState
+from ..agent.memory import BugMemory
+from ..config import RunConfig
+from ..env.base import Observation
+from ..oracles.rules import Finding
+from ..oracles.rules3d import OracleSuite3D
+from . import prompts
+from .navigation import Coverage3D, FrontierExplorer, RandomPolicy3D
+from .probes import PROBES3D, default_spot, untried3d
+
+STATE_KEYS = ["x", "y", "z", "yaw", "grounded", "zone", "fps", "deaths", "coins", "has_key", "paused", "inside_geometry"]
+
+
+@dataclass
+class Runtime3D:
+    cfg: RunConfig
+    env: Any
+    llm: Any = None
+    oracles: OracleSuite3D = field(default_factory=OracleSuite3D)
+    coverage: Coverage3D = field(default_factory=Coverage3D)
+    bugs: BugMemory = field(default_factory=BugMemory)
+    explorer: Any = None
+    obs: Observation | None = None
+    replay: dict[str, Any] = field(default_factory=lambda: {"checkpoint": None, "actions": []})
+    frames: deque = field(default_factory=lambda: deque(maxlen=45))
+    clips: dict[str, list[Image.Image]] = field(default_factory=dict)
+    bug_times: dict[str, float] = field(default_factory=dict)
+    levels_completed: int = 0
+    out_steps: int = 0
+    t0: float = field(default_factory=time.time)
+
+    def reset(self, checkpoint: str | None = None) -> None:
+        self.out_steps = 0
+        self.obs = self.env.reset(checkpoint=checkpoint)
+        self.replay = {"checkpoint": checkpoint, "actions": []}
+        self.oracles.reset()
+
+    def env_step(self, action: str) -> list[Finding]:
+        self.obs = self.env.step(action)
+        self.replay["actions"].append(action)
+        s = self.obs.state
+        if "x" in s:
+            self.coverage.add(float(s["x"]), float(s.get("z", 0)), action)
+        if self.obs.frame is not None:
+            small = self.obs.frame.copy()
+            small.thumbnail((528, 528))
+            self.frames.append(small)
+        new = []
+        for f in self.oracles.check(self.obs.step, action, s):
+            replay = {"checkpoint": self.replay["checkpoint"], "actions": list(self.replay["actions"])}
+            if self.bugs.add(f, replay):
+                self.clips[f.signature] = list(self.frames)
+                self.bug_times[f.signature] = time.time() - self.t0
+                new.append(f)
+        return new
+
+    def step_and_handle(self, action: str) -> None:
+        found = self.env_step(action)
+        s = self.obs.state
+        b = s.get("bounds")
+        out = bool(b) and not all(lo <= float(s.get(k, 0)) <= hi for k, lo, hi in zip("xyz", b["min"], b["max"]))
+        self.out_steps = self.out_steps + 1 if out else 0
+        # A tester restarts after a crash or a softlock, or when the game does not bring the player back
+        # into the world by itself (waiting a few steps lets a respawn bug show up as a death loop).
+        if s.get("crashed") or any(f.kind == "softlock" for f in found) or self.out_steps >= 20:
+            self.reset()
+
+    def verify(self, bug: dict[str, Any], cfg) -> bool:
+        """Replay the recorded inputs from the bug's start point; confirmed if the same oracle fires again."""
+        actions = bug["replay"]["actions"]
+        if bug["source"] != "rule" or not actions or len(actions) > 1500 or getattr(self.env, "crashed_hard", False):
+            return False
+        oracles = OracleSuite3D()
+        try:
+            self.env.reset(checkpoint=bug["replay"]["checkpoint"])
+            for a in actions:
+                obs = self.env.step(a)
+                if any(f.kind == bug["kind"] for f in oracles.check(obs.step, a, obs.state)):
+                    return True
+        except Exception:
+            return False
+        return False
+
+
+def _summary(s: dict[str, Any]) -> str:
+    return json.dumps({k: s.get(k) for k in STATE_KEYS if k in s})
+
+
+def build_graph(rt: Runtime3D):
+    cfg = rt.cfg
+    teleports = list(getattr(rt.env, "teleports", []))
+    actions_ok = set(getattr(rt.env, "actions", [])) or {"forward"}
+
+    def run_actions(names: list[str], steps: int) -> int:
+        for a in names:
+            if a not in actions_ok:
+                continue
+            rt.step_and_handle(a)
+            steps += 1
+            if steps >= cfg.max_steps:
+                break
+        return steps
+
+    def decide(st: AgentState) -> AgentState:
+        s = rt.obs.state
+        if not cfg.use_llm or rt.llm is None:
+            return {"pending": {"tool": {"name": "explore", "steps": cfg.actions_per_decision}},
+                    "decisions": st.get("decisions", 0) + 1}
+        user = prompts.DECIDE.format(
+            mission=cfg.mission, step=st.get("step", 0), max_steps=cfg.max_steps, state=_summary(s),
+            teleports=teleports, minimap=rt.coverage.minimap(float(s.get("x", 0)), float(s.get("z", 0))),
+            frontier=rt.coverage.frontier(float(s.get("x", 0)), float(s.get("z", 0))), stall=st.get("stall", 0),
+            probes_todo=untried3d(st.get("probes_done", [])), recent=[e.get("subgoal") for e in st.get("log", [])[-4:]],
+            reflections=st.get("reflections", [])[-2:], bugs=[b["title"] for b in rt.bugs.bugs.values()],
+            max_actions=cfg.actions_per_decision * 2,
+            probe_help="; ".join(f"{k}: {v['why']}" for k, v in PROBES3D.items()))
+        t_call = time.time()
+        try:
+            plan = rt.llm.json_chat(prompts.SYSTEM, user, [rt.obs.frame])
+        except Exception as err:
+            plan = {"tool": {"name": "explore", "steps": cfg.actions_per_decision},
+                    "reasoning": f"LLM error, exploring: {err}"[:200]}
+        tool = plan.get("tool") if isinstance(plan.get("tool"), dict) else {}
+        print(f"[step {st.get('step', 0)}/{cfg.max_steps}] {time.time() - t_call:4.1f}s  "
+              f"{(tool.get('name') or 'plan') + (':' + str(tool.get('test') or tool.get('at') or '') if tool else ''):<28} "
+              f"{(plan.get('subgoal') or '')[:60]}  | bugs so far: {len(rt.bugs.bugs)}", flush=True)
+        goals = list(st.get("goals", []))
+        if plan.get("subgoal") and (not goals or goals[-1] != plan["subgoal"]):
+            goals.append(plan["subgoal"])
+        for a in (plan.get("anomalies") or [])[:2]:
+            if isinstance(a, str) and len(a) > 8:
+                f = Finding("visual", a[:100], rt.obs.step, (float(s.get("x", 0)), float(s.get("z", 0))),
+                            s.get("zone", "main"), source="llm")
+                if rt.bugs.add(f, rt.replay):
+                    rt.clips[f.signature] = list(rt.frames)
+                    rt.bug_times[f.signature] = time.time() - rt.t0
+        return {"pending": plan, "goals": goals[-10:], "decisions": st.get("decisions", 0) + 1}
+
+    def act(st: AgentState) -> AgentState:
+        plan = st.get("pending") or {}
+        tool = plan.get("tool") if isinstance(plan.get("tool"), dict) else {}
+        before_cells, before_bugs = rt.coverage.size, len(rt.bugs.bugs)
+        steps, probes_done, did = st.get("step", 0), list(st.get("probes_done", [])), []
+        name = tool.get("name")
+        if name == "probe" and tool.get("test") in PROBES3D:
+            spot = tool.get("at") if tool.get("at") in teleports else default_spot(tool["test"], teleports)
+            rt.reset(checkpoint=spot)  # no matching spot: start from the spawn, on calm ground
+            steps += 1
+            did = PROBES3D[tool["test"]]["actions"]
+            steps = run_actions(did, steps)
+            if tool["test"] not in probes_done:
+                probes_done.append(tool["test"])
+        elif name == "go_to" and tool.get("at") in teleports:
+            rt.reset(checkpoint=tool["at"])
+            steps += 1
+            did = [rt.explorer.act(rt.obs.state, rt.coverage) for _ in range(cfg.actions_per_decision)]
+            steps = run_actions(did, steps)
+        elif name == "explore" or not plan.get("plan"):
+            n = min(int(tool.get("steps", cfg.actions_per_decision) or cfg.actions_per_decision), 40)
+            for _ in range(n):
+                a = rt.explorer.act(rt.obs.state, rt.coverage)
+                did.append(a)
+                steps = run_actions([a], steps)
+                if steps >= cfg.max_steps:
+                    break
+        else:
+            for item in plan.get("plan") or []:
+                a = item.get("action") if isinstance(item, dict) else None
+                if a in actions_ok:
+                    did += [a] * max(1, min(int(item.get("repeat", 1) or 1), 8))
+            did = did[:cfg.actions_per_decision * 2] or [rt.explorer.act(rt.obs.state, rt.coverage)]
+            steps = run_actions(did, steps)
+        entry = {"step": steps, "subgoal": plan.get("subgoal"), "reasoning": plan.get("reasoning"),
+                 "tool": name, "actions": did[:20], "new_cells": rt.coverage.size - before_cells,
+                 "new_bugs": len(rt.bugs.bugs) - before_bugs}
+        if name == "probe":
+            entry["probe"] = tool.get("test")
+        return {"step": steps, "log": (st.get("log", []) + [entry])[-500:], "probes_done": probes_done}
+
+    def assess(st: AgentState) -> AgentState:
+        last = st["log"][-1]
+        progress = last["new_cells"] > 0 or last["new_bugs"] > 0 or bool(last.get("probe"))
+        return {"stall": 0 if progress else st.get("stall", 0) + 1, "done": st["step"] >= cfg.max_steps}
+
+    def reflect(st: AgentState) -> AgentState:
+        text, tool, goals = "No progress; trying somewhere else.", {"name": "explore", "steps": 30}, st.get("goals", [])
+        if cfg.use_llm and rt.llm is not None:
+            try:
+                out = rt.llm.json_chat(prompts.SYSTEM, prompts.REFLECT.format(
+                    stall=st.get("stall", 0), mission=cfg.mission, state=_summary(rt.obs.state),
+                    recent=[e.get("subgoal") for e in st.get("log", [])[-5:]],
+                    probes_todo=untried3d(st.get("probes_done", []))))
+                text = out.get("reflection") or text
+                tool = out["tool"] if isinstance(out.get("tool"), dict) else tool
+                goals = goals + ([out["new_subgoal"]] if out.get("new_subgoal") else [])
+            except Exception:
+                pass
+            todo = untried3d(st.get("probes_done", []))
+            if todo and not (tool.get("name") == "probe" and tool.get("test") in todo):
+                tool = {"name": "probe", "test": todo[0]}   # when stuck, run the next untried probe
+        return {"reflections": st.get("reflections", []) + [text], "stall": 0, "goals": goals,
+                "pending": {"tool": tool, "subgoal": "recover from stall"}}
+
+    def route(st: AgentState) -> str:
+        if st.get("done"):
+            return "end"
+        return "reflect" if st.get("stall", 0) >= cfg.stall_steps else "decide"
+
+    g = StateGraph(AgentState)
+    for n, fn in (("decide", decide), ("act", act), ("assess", assess), ("reflect", reflect)):
+        g.add_node(n, fn)
+    g.set_entry_point("decide")
+    g.add_edge("decide", "act")
+    g.add_edge("act", "assess")
+    g.add_conditional_edges("assess", route, {"decide": "decide", "reflect": "reflect", "end": END})
+    g.add_edge("reflect", "act")
+    return g.compile()
+
+
+def run_playtest3d(cfg: RunConfig, env: Any, llm: Any = None) -> dict[str, Any]:
+    """Run one 3D playtest against a protocol env and write its outputs. Returns the run summary."""
+    from ..reporting.report import write_run
+
+    if llm is None and cfg.use_llm:
+        from ..llm import make_client
+
+        llm = make_client(cfg.llm_provider, cfg.llm_model, cfg.llm_api_key)
+    explorer = (RandomPolicy3D(seed=cfg.seed) if cfg.policy == "random" and not cfg.use_llm
+                else FrontierExplorer(seed=cfg.seed))
+    rt = Runtime3D(cfg=cfg, env=env, llm=llm, explorer=explorer)
+    rt.reset()
+    try:
+        final = build_graph(rt).invoke({"step": 0, "goals": [], "reflections": [], "log": []},
+                                       {"recursion_limit": cfg.max_steps * 4 + 50})
+        summary = write_run(rt, final)
+    finally:
+        env.close()
+    return summary

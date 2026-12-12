@@ -32,7 +32,9 @@ class Finding:
     @property
     def signature(self) -> str:
         """Used to deduplicate: same kind of bug in the same area is the same bug."""
-        zone_only = self.kind in {"crash", "performance", "out_of_bounds", "softlock"} or (
+        if self.kind in ("softlock", "crash"):  # one softlock or error is one bug wherever it shows up
+            return f"{self.kind}:{self.title[:48]}"
+        zone_only = self.kind in {"performance", "out_of_bounds", "physics", "collision"} or (
             self.kind == "clipping" and self.zone != "inside_geometry")  # a named forbidden room is one bug
         if zone_only:
             return f"{self.kind}:{self.zone}"

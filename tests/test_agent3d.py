@@ -1,0 +1,43 @@
+"""The 3D agent end to end on the mock town: probes find the seeded bugs, a clean build gives no rule findings."""
+import json
+from pathlib import Path
+
+from playtester.agent3d.graph import run_playtest3d
+from playtester.agent3d.probes import PROBES3D
+from playtester.cli import open_game3d
+from playtester.config import RunConfig
+from playtester.eval.ground_truth3d import SEEDED_3D
+
+
+class ProbeLLM:
+    """Stands in for the vision model: runs each QA probe once, then explores."""
+
+    def __init__(self):
+        self.i = 0
+
+    def json_chat(self, system, user, images=None):
+        names = list(PROBES3D)
+        self.i += 1
+        if self.i <= len(names):
+            return {"subgoal": names[self.i - 1], "tool": {"name": "probe", "test": names[self.i - 1]}}
+        return {"tool": {"name": "explore", "steps": 20}}
+
+
+def play(bugs, tmp_path, llm=True):
+    cfg = RunConfig(bug_seed=bugs, max_steps=450, use_llm=llm, out_dir=str(tmp_path))
+    summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg), llm=ProbeLLM() if llm else None)
+    return summary, json.loads(Path(summary["dir"], "bugs.json").read_text())
+
+
+def test_probes_find_most_seeded_bugs_and_replay_confirms_them(tmp_path):
+    seeded = list(SEEDED_3D)
+    summary, bugs = play(seeded, tmp_path)
+    found = {i for i in seeded if any(SEEDED_3D[i][1](b) for b in bugs)}
+    assert len(found) >= 9, found
+    assert all(any(SEEDED_3D[i][1](b) for i in seeded) for b in bugs)  # no false positives
+    assert summary["bugs_confirmed"] >= len(bugs) - 1                    # nearly every finding replays
+
+
+def test_clean_town_gives_no_findings(tmp_path):
+    _, bugs = play([], tmp_path)
+    assert bugs == []

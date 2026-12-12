@@ -9,7 +9,7 @@ from typing import Any
 
 from ..oracles.rules import OracleSuite
 
-SEVERITY = {"crash": "critical", "softlock": "high", "out_of_bounds": "high", "clipping": "medium",
+SEVERITY = {"crash": "critical", "softlock": "high", "out_of_bounds": "high", "physics": "high", "clipping": "medium", "collision": "medium",
             "stuck": "medium", "logic": "medium", "performance": "low", "visual": "low"}
 
 
@@ -69,7 +69,7 @@ def write_run(rt, final: dict[str, Any]) -> dict[str, Any]:
     for sig, b in rt.bugs.bugs.items():
         b = dict(b)
         b["severity"] = SEVERITY.get(b["kind"], "low")
-        b["reproduced"] = verify_repro(b, cfg, rt.env)
+        b["reproduced"] = rt.verify(b, cfg) if hasattr(rt, "verify") else verify_repro(b, cfg, rt.env)
         b["seconds_to_find"] = round(rt.bug_times.get(sig, 0.0), 2)
         safe = sig.replace(":", "_").replace(" ", "").replace("(", "").replace(")", "").replace(",", "-")
         b["clip"] = save_clip(rt.clips.get(sig, []), out / "clips" / f"{safe}.gif")
