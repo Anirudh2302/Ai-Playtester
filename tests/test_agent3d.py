@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from playtester.agent3d.graph import run_playtest3d
 from playtester.agent3d.probes import PROBES3D
 from playtester.cli import open_game3d
@@ -60,3 +62,25 @@ def test_a_looping_model_is_redirected_and_hud_reports_are_dropped(tmp_path):
     assert not [b for b in bugs if b["kind"] == "visual"]          # HUD readings never become bug reports
     found = {i for i in SEEDED_3D if any(SEEDED_3D[i][1](b) for b in bugs)}
     assert len(found) >= 6, found                                     # the loop is broken: other probes ran
+
+
+class SeesThingsLLM(LoopingLLM):
+    """Claims a floating object in every look_around view; the second look agrees only when `real` is set."""
+
+    def __init__(self, real):
+        self.real = real
+
+    def json_chat(self, system, user, images=None):
+        if user.startswith("This is one view"):
+            return {"bugs": [{"what": "blue object floating in air", "category": "floating_object", "confidence": 0.98}]}
+        if user.startswith("A tester flagged"):
+            return {"real": self.real, "reason": "it is the player" if not self.real else "it floats"}
+        return {"tool": {"name": "probe", "test": "look_around"}}
+
+
+@pytest.mark.parametrize("real", [False, True])
+def test_visual_claims_need_a_second_look_and_are_filed_once(tmp_path, real):
+    cfg = RunConfig(bug_seed=[], max_steps=200, use_llm=True, out_dir=str(tmp_path))
+    summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg), llm=SeesThingsLLM(real))
+    visual = [b for b in json.loads(Path(summary["dir"], "bugs.json").read_text()) if b["kind"] == "visual"]
+    assert len(visual) == (1 if real else 0)   # rejected on the second look, or one report with later sightings attached

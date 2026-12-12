@@ -146,11 +146,25 @@ def build_graph(rt: Runtime3D):
                 conf = float(conf) if isinstance(conf, (int, float)) else 0.0
                 if conf < 0.6 or len(what) < 8 or any(w_ in f" {what.lower()} " for w_ in HUD_WORDS):
                     continue
-                if any(x["kind"] == "visual" and x["zone"] == zone for x in rt.bugs.bugs.values()):
+                category = str(b.get("category") or "visual").replace("_", " ")
+                same = [x for x in rt.bugs.bugs.values() if x["kind"] == "visual"
+                        and (x["zone"] == zone or x["title"].startswith(category + ":"))]
+                if same:   # most likely the same object seen again (e.g. the billboard from the next street)
+                    same[0].setdefault("evidence", {}).setdefault("also_seen", []).append(
+                        {"zone": zone, "step": rt.obs.step, "what": what[:80]})
                     break
-                title = f"{str(b.get('category') or 'visual').replace('_', ' ')}: {what}"[:100]
+                # second look before filing: the model checks its own claim against the same frame
+                try:
+                    check = rt.llm.json_chat(prompts.SYSTEM, prompts.VERIFY.format(what=what[:120], category=category),
+                                             [rt.obs.frame])
+                except Exception:
+                    check = {}
+                answers.append({"view": i + 1, "verify": check})
+                if not (isinstance(check, dict) and check.get("real") is True):
+                    continue
+                title = f"{category}: {what}"[:100]
                 f = Finding("visual", title, rt.obs.step, (float(s.get("x", 0)), float(s.get("z", 0))), zone,
-                            {"view": i + 1, "confidence": conf}, source="llm")
+                            {"view": i + 1, "confidence": conf, "verified": check.get("reason", "")}, source="llm")
                 if rt.bugs.add(f, rt.replay):
                     rt.clips[f.signature] = list(rt.frames)
                     rt.bug_times[f.signature] = time.time() - rt.t0
