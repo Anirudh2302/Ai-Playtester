@@ -101,6 +101,16 @@ class Runtime3D:
         return False
 
 
+def mask_player(frame: Image.Image) -> Image.Image:
+    """The frame with the third-person player's screen area (centre, lower middle) painted neutral grey."""
+    from PIL import ImageDraw
+
+    img = frame.copy()
+    w, h = img.size
+    ImageDraw.Draw(img).rectangle([int(w * 0.38), int(h * 0.30), int(w * 0.62), int(h * 0.95)], fill=(128, 128, 128))
+    return img
+
+
 def _summary(s: dict[str, Any]) -> str:
     return json.dumps({k: s.get(k) for k in STATE_KEYS if k in s})
 
@@ -153,18 +163,23 @@ def build_graph(rt: Runtime3D):
                     same[0].setdefault("evidence", {}).setdefault("also_seen", []).append(
                         {"zone": zone, "step": rt.obs.step, "what": what[:80]})
                     break
-                # second look before filing: the model checks its own claim against the same frame
+                # Counterfactual check: blank out where the player stands and ask again. A claim that disappears
+                # was about the player (the 4B model called the player "a blue object floating in air" and then
+                # confirmed it when simply asked to look again).
                 try:
-                    check = rt.llm.json_chat(prompts.SYSTEM, prompts.VERIFY.format(what=what[:120], category=category),
-                                             [rt.obs.frame])
+                    again = rt.llm.json_chat(prompts.SYSTEM, prompts.INSPECT.format(view=i + 1, zone=zone),
+                                             [mask_player(rt.obs.frame)])
                 except Exception:
-                    check = {}
-                answers.append({"view": i + 1, "verify": check})
-                if not (isinstance(check, dict) and check.get("real") is True):
+                    again = {}
+                still = [x for x in (again.get("bugs") or []) if isinstance(x, dict) and isinstance(again, dict)
+                         and str(x.get("category") or "").replace("_", " ") == category
+                         and isinstance(x.get("confidence"), (int, float)) and x["confidence"] >= 0.6]
+                answers.append({"view": i + 1, "masked_recheck": again, "kept": bool(still)})
+                if not still:
                     continue
                 title = f"{category}: {what}"[:100]
                 f = Finding("visual", title, rt.obs.step, (float(s.get("x", 0)), float(s.get("z", 0))), zone,
-                            {"view": i + 1, "confidence": conf, "verified": check.get("reason", "")}, source="llm")
+                            {"view": i + 1, "confidence": conf, "survives_player_mask": True}, source="llm")
                 if rt.bugs.add(f, rt.replay):
                     rt.clips[f.signature] = list(rt.frames)
                     rt.bug_times[f.signature] = time.time() - rt.t0
@@ -196,16 +211,8 @@ def build_graph(rt: Runtime3D):
         goals = list(st.get("goals", []))
         if plan.get("subgoal") and (not goals or goals[-1] != plan["subgoal"]):
             goals.append(plan["subgoal"])
-        for a in (plan.get("anomalies") or [])[:2]:
-            if not isinstance(a, str) or len(a) <= 8 or any(w in f" {a.lower()} " for w in HUD_WORDS):
-                continue
-            zone = s.get("zone", "main")
-            if any(b["kind"] == "visual" and b["zone"] == zone for b in rt.bugs.bugs.values()):
-                continue   # one visual report per area: the vision model tends to describe the same thing many ways
-            f = Finding("visual", a[:100], rt.obs.step, (float(s.get("x", 0)), float(s.get("z", 0))), zone, source="llm")
-            if rt.bugs.add(f, rt.replay):
-                rt.clips[f.signature] = list(rt.frames)
-                rt.bug_times[f.signature] = time.time() - rt.t0
+        # Visual bugs are filed only by look_around, which checks every claim; the decide step's "anomalies" are
+        # kept in the decision log but never filed (they had no check, and the model repeated earlier titles).
         return {"pending": plan, "goals": goals[-10:], "decisions": st.get("decisions", 0) + 1}
 
     def act(st: AgentState) -> AgentState:
@@ -272,6 +279,7 @@ def build_graph(rt: Runtime3D):
             did = did[:cfg.actions_per_decision * 2] or [rt.explorer.act(rt.obs.state, rt.coverage)]
             steps = run_actions(did, steps)
         entry = {"step": steps, "subgoal": plan.get("subgoal"), "reasoning": plan.get("reasoning"),
+                 "anomalies": plan.get("anomalies") or [],
                  "tool": name, "actions": did[:20], "new_cells": rt.coverage.size - before_cells,
                  "new_bugs": len(rt.bugs.bugs) - before_bugs}
         if name == "probe":

@@ -65,22 +65,25 @@ def test_a_looping_model_is_redirected_and_hud_reports_are_dropped(tmp_path):
 
 
 class SeesThingsLLM(LoopingLLM):
-    """Claims a floating object in every look_around view; the second look agrees only when `real` is set."""
+    """Claims a floating object in every look_around view. With `real` False the claim is about the player, so it
+    disappears once the player's screen area is masked (the masked frame has a grey block in the centre)."""
 
     def __init__(self, real):
         self.real = real
 
     def json_chat(self, system, user, images=None):
         if user.startswith("This is one view"):
-            return {"bugs": [{"what": "blue object floating in air", "category": "floating_object", "confidence": 0.98}]}
-        if user.startswith("A tester flagged"):
-            return {"real": self.real, "reason": "it is the player" if not self.real else "it floats"}
-        return {"tool": {"name": "probe", "test": "look_around"}}
+            masked = images and images[0].getpixel((images[0].width // 2, int(images[0].height * 0.6))) == (128, 128, 128)
+            if masked and not self.real:
+                return {"bugs": []}
+            return {"bugs": [{"what": "blue object floating in air", "category": "floating_object", "confidence": 0.98}],
+                    "anomalies": ["blue object floating in air"]}
+        return {"tool": {"name": "probe", "test": "look_around"}, "anomalies": ["blue object floating in air"]}
 
 
 @pytest.mark.parametrize("real", [False, True])
-def test_visual_claims_need_a_second_look_and_are_filed_once(tmp_path, real):
+def test_visual_claims_must_survive_masking_the_player_and_are_filed_once(tmp_path, real):
     cfg = RunConfig(bug_seed=[], max_steps=200, use_llm=True, out_dir=str(tmp_path))
     summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg), llm=SeesThingsLLM(real))
     visual = [b for b in json.loads(Path(summary["dir"], "bugs.json").read_text()) if b["kind"] == "visual"]
-    assert len(visual) == (1 if real else 0)   # rejected on the second look, or one report with later sightings attached
+    assert len(visual) == (1 if real else 0)   # the player was the 'bug', or one report with later sightings attached

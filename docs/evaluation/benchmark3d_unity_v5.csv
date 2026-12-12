@@ -1,0 +1,13 @@
+setup,game,run,model,seeded,found,found_ids,recall,reported,precision,reproduced,coverage_cells,steps,llm_calls,seconds
+random,glitch-city,0,none (random policy),12,1,6,0.083,1,1.0,1,32,600,0,56.0
+random,glitch-city,1,none (random policy),12,1,6,0.083,1,1.0,1,14,600,0,52.1
+random,glitch-city,2,none (random policy),12,1,6,0.083,1,1.0,1,15,600,0,59.6
+explorer,glitch-city,0,none (explorer policy),12,1,8,0.083,1,1.0,1,148,600,0,58.7
+explorer,glitch-city,1,none (explorer policy),12,2,2 11,0.167,3,1.0,3,129,600,0,90.4
+explorer,glitch-city,2,none (explorer policy),12,1,8,0.083,1,1.0,1,133,600,0,61.5
+llm,glitch-city,0,ollama/qwen3-vl:4b-instruct,12,12,1 2 3 4 5 6 7 8 9 10 11 12,1.0,14,1.0,13,119,601,80,199.7
+llm,glitch-city,1,ollama/qwen3-vl:4b-instruct,12,12,1 2 3 4 5 6 7 8 9 10 11 12,1.0,14,1.0,13,119,600,89,199.3
+llm,glitch-city,2,ollama/qwen3-vl:4b-instruct,12,12,1 2 3 4 5 6 7 8 9 10 11 12,1.0,15,0.933,13,136,600,91,199.2
+llm-clean,glitch-city,0,ollama/qwen3-vl:4b-instruct,0,0,,,0,,0,124,600,39,103.5
+llm-clean,glitch-city,1,ollama/qwen3-vl:4b-instruct,0,0,,,0,,0,90,600,66,128.0
+llm-clean,glitch-city,2,ollama/qwen3-vl:4b-instruct,0,0,,,2,0.0,0,103,600,60,126.9

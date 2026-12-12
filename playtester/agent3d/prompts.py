@@ -41,8 +41,3 @@ half, stretched or spiky geometry, a hole in a wall or floor you can see through
 Ignore the HUD text and counters. Most views of a working game have no rendering bug: say so when you see none.
 Reply with JSON: {{"bugs": [{{"what": "short description", "category": "missing_texture|floating_object|broken_mesh|hole|flicker", "confidence": 0.0-1.0}}]}}"""
 
-VERIFY = """A tester flagged a possible rendering bug in this screenshot: "{what}" ({category}).
-Look again carefully before it is filed. The figure standing in the middle of the frame is the player character: the
-player is never the bug, and its shadow can be faint in shade. Normal scenery, signs and distant objects are not bugs.
-Is this a real rendering bug that a developer should fix?
-Reply with JSON: {{"real": true or false, "reason": "one sentence"}}"""
