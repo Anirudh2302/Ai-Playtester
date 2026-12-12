@@ -1,0 +1,553 @@
+{
+ "_doc": "Glitch City layout, shared by the Unity 3D city (unity3d/Assets/City) and the Python mock (playtester/env/mock3d.py). Metres, y up, yaw 0 faces +z. Rects are [x0, z0, x1, z1].",
+ "size": [
+  120,
+  120
+ ],
+ "spawn": [
+  0,
+  0,
+  -4,
+  0
+ ],
+ "bad_respawn": [
+  0,
+  -8,
+  -4
+ ],
+ "bounds": {
+  "min": [
+   -60,
+   -5,
+   -60
+  ],
+  "max": [
+   60,
+   60,
+   60
+  ]
+ },
+ "kill_y": -15,
+ "boxes": [
+  {
+   "name": "wall_n",
+   "x0": -60,
+   "z0": 59,
+   "x1": 60,
+   "z1": 60,
+   "h": 8,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "wall_s",
+   "x0": -60,
+   "z0": -60,
+   "x1": 60,
+   "z1": -59,
+   "h": 8,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "wall_e",
+   "x0": 59,
+   "z0": -60,
+   "x1": 60,
+   "z1": 60,
+   "h": 8,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "wall_w",
+   "x0": -60,
+   "z0": -60,
+   "x1": -59,
+   "z1": 60,
+   "h": 8,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "town_hall",
+   "x0": -8,
+   "z0": 12,
+   "x1": 8,
+   "z1": 24,
+   "h": 14,
+   "kind": "building",
+   "mat": "plaster"
+  },
+  {
+   "name": "shop_a",
+   "x0": 20,
+   "z0": 10,
+   "x1": 32,
+   "z1": 22,
+   "h": 9,
+   "kind": "building",
+   "mat": "brick"
+  },
+  {
+   "name": "shop_b",
+   "x0": 36,
+   "z0": 10,
+   "x1": 48,
+   "z1": 22,
+   "h": 9,
+   "kind": "building",
+   "mat": "plaster"
+  },
+  {
+   "name": "market_hall",
+   "x0": 22,
+   "z0": -22,
+   "x1": 44,
+   "z1": -6,
+   "h": 7,
+   "kind": "building",
+   "mat": "brick",
+   "solid": false,
+   "bug": 3
+  },
+  {
+   "name": "garage_l",
+   "x0": -6,
+   "z0": -46,
+   "x1": -4,
+   "z1": -30,
+   "h": 5,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "garage_r",
+   "x0": 4,
+   "z0": -46,
+   "x1": 6,
+   "z1": -30,
+   "h": 5,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "garage_back",
+   "x0": -6,
+   "z0": -48,
+   "x1": 6,
+   "z1": -46,
+   "h": 5,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "garage_door",
+   "x0": -4,
+   "z0": -31,
+   "x1": 4,
+   "z1": -30,
+   "h": 4,
+   "kind": "door",
+   "mat": "metal"
+  },
+  {
+   "name": "corner_a",
+   "x0": 9.4,
+   "z0": -38,
+   "x1": 10,
+   "z1": -34,
+   "h": 3,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "corner_b",
+   "x0": 6.6,
+   "z0": -38.6,
+   "x1": 10,
+   "z1": -38,
+   "h": 3,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "park_wall",
+   "x0": -40,
+   "z0": 26,
+   "x1": -20,
+   "z1": 27,
+   "h": 1,
+   "kind": "building",
+   "mat": "brick"
+  },
+  {
+   "name": "invisible_fence",
+   "x0": -36,
+   "z0": -2,
+   "x1": -35,
+   "z1": 14,
+   "h": 3,
+   "kind": "collider_only",
+   "mat": "none",
+   "solid": false,
+   "bug": 2
+  },
+  {
+   "name": "crate",
+   "x0": 4,
+   "z0": 2,
+   "x1": 5.2,
+   "z1": 3.2,
+   "h": 1.2,
+   "kind": "crate",
+   "mat": "wood"
+  },
+  {
+   "name": "vending",
+   "x0": -12,
+   "z0": 2,
+   "x1": -11,
+   "z1": 3,
+   "h": 2,
+   "kind": "vending",
+   "mat": "vending"
+  },
+  {
+   "name": "tree_1",
+   "x0": -45.3,
+   "z0": -15.3,
+   "x1": -44.7,
+   "z1": -14.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "tree_2",
+   "x0": -45.3,
+   "z0": 21.7,
+   "x1": -44.7,
+   "z1": 22.3,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "tree_3",
+   "x0": -25.3,
+   "z0": -15.3,
+   "x1": -24.7,
+   "z1": -14.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "tree_4",
+   "x0": -26.3,
+   "z0": 21.7,
+   "x1": -25.7,
+   "z1": 22.3,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "lamp_1",
+   "x0": -7.65,
+   "z0": 33.85,
+   "x1": -7.35,
+   "z1": 34.15,
+   "h": 5,
+   "kind": "lamp",
+   "mat": "metal_dark"
+  },
+  {
+   "name": "lamp_2",
+   "x0": 7.35,
+   "z0": 33.85,
+   "x1": 7.65,
+   "z1": 34.15,
+   "h": 5,
+   "kind": "lamp",
+   "mat": "metal_dark"
+  },
+  {
+   "name": "lamp_3",
+   "x0": -7.65,
+   "z0": 51.85,
+   "x1": -7.35,
+   "z1": 52.15,
+   "h": 5,
+   "kind": "lamp",
+   "mat": "metal_dark"
+  },
+  {
+   "name": "lamp_4",
+   "x0": 7.35,
+   "z0": 51.85,
+   "x1": 7.65,
+   "z1": 52.15,
+   "h": 5,
+   "kind": "lamp",
+   "mat": "metal_dark"
+  }
+ ],
+ "hole": {
+  "name": "alley_hole",
+  "rect": [
+   -2,
+   44,
+   2,
+   48
+  ],
+  "bug": 1
+ },
+ "canal": [
+  -58.0,
+  -20.0,
+  -52.0,
+  26.0
+ ],
+ "surfaces": [
+  {
+   "name": "road",
+   "rect": [
+    -6,
+    -58,
+    6,
+    58
+   ],
+   "mat": "asphalt"
+  },
+  {
+   "name": "plaza",
+   "rect": [
+    -18,
+    -18,
+    18,
+    10
+   ],
+   "mat": "cobble"
+  },
+  {
+   "name": "park",
+   "rect": [
+    -50,
+    -20,
+    -20,
+    26
+   ],
+   "mat": "grass"
+  },
+  {
+   "name": "market_floor",
+   "rect": [
+    20,
+    -26,
+    50,
+    -2
+   ],
+   "mat": "pavement_dark"
+  }
+ ],
+ "zones": [
+  {
+   "name": "corner",
+   "rect": [
+    6.6,
+    -38,
+    9.4,
+    -34
+   ]
+  },
+  {
+   "name": "canal",
+   "rect": [
+    -58.0,
+    -20.0,
+    -52.0,
+    26.0
+   ]
+  },
+  {
+   "name": "plaza",
+   "rect": [
+    -18,
+    -18,
+    18,
+    10
+   ]
+  },
+  {
+   "name": "market",
+   "rect": [
+    20,
+    -26,
+    50,
+    -2
+   ]
+  },
+  {
+   "name": "park",
+   "rect": [
+    -50,
+    -20,
+    -20,
+    26
+   ]
+  },
+  {
+   "name": "alley",
+   "rect": [
+    -6,
+    30,
+    6,
+    58
+   ]
+  },
+  {
+   "name": "garage",
+   "rect": [
+    -8,
+    -50,
+    12,
+    -28
+   ]
+  },
+  {
+   "name": "shops",
+   "rect": [
+    18,
+    8,
+    50,
+    26
+   ]
+  }
+ ],
+ "teleports": [
+  {
+   "name": "plaza",
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "yaw": 0
+  },
+  {
+   "name": "market",
+   "x": 20.5,
+   "y": 0,
+   "z": -14,
+   "yaw": 90
+  },
+  {
+   "name": "park",
+   "x": -22,
+   "y": 0,
+   "z": 4,
+   "yaw": 270
+  },
+  {
+   "name": "alley",
+   "x": 0,
+   "y": 0,
+   "z": 32,
+   "yaw": 0
+  },
+  {
+   "name": "garage",
+   "x": 0,
+   "y": 0,
+   "z": -24,
+   "yaw": 180
+  },
+  {
+   "name": "crate",
+   "x": 4.6,
+   "y": 0,
+   "z": 0.5,
+   "yaw": 0
+  },
+  {
+   "name": "vending",
+   "x": -11.5,
+   "y": 0,
+   "z": 0.5,
+   "yaw": 0
+  },
+  {
+   "name": "corner",
+   "x": 8,
+   "y": 0,
+   "z": -31,
+   "yaw": 180
+  },
+  {
+   "name": "coin",
+   "x": -30,
+   "y": 0,
+   "z": 10,
+   "yaw": 0
+  },
+  {
+   "name": "billboard",
+   "x": 10,
+   "y": 0,
+   "z": 0,
+   "yaw": 90
+  },
+  {
+   "name": "canal",
+   "x": -49,
+   "y": 0,
+   "z": 0,
+   "yaw": 270
+  }
+ ],
+ "coin": [
+  -30.0,
+  14.0
+ ],
+ "key": [
+  14.0,
+  -20.0
+ ],
+ "billboard": [
+  14.0,
+  4.0
+ ],
+ "vending_use": [
+  -11.5,
+  2.5,
+  2.5
+ ],
+ "door_use": [
+  0,
+  -30.5,
+  3.0
+ ],
+ "player": {
+  "radius": 0.4,
+  "height": 1.8,
+  "walk": 4.0,
+  "sprint": 8.0,
+  "jump": 7.0,
+  "gravity": 20.0,
+  "turn": 45.0
+ },
+ "bugs": {
+  "1": "Hole in the alley floor collider",
+  "2": "Invisible wall in the park",
+  "3": "Market hall has no colliders",
+  "4": "Corner that traps the player",
+  "5": "Crate launches the player",
+  "6": "Pausing while sprinting locks input",
+  "7": "Vending machine throws on second use",
+  "8": "Frame rate drop in the market",
+  "9": "Missing shader on the billboard",
+  "10": "Garage door opens without the key",
+  "11": "Respawn point under the map",
+  "12": "Coin is not counted"
+ }
+}

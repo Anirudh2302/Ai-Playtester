@@ -6,16 +6,14 @@ Bug ids match playtester/eval/ground_truth3d.py.
 """
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import dataclass
+from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 from ..sdk import ACTIONS_3D
-
-DT, GRAVITY, WALK, SPRINT, JUMP_V, TURN = 1 / 30, 20.0, 4.0, 8.0, 7.0, 45.0
-RADIUS, HEIGHT = 0.4, 1.8
-
 
 @dataclass(frozen=True)
 class Box:
@@ -27,39 +25,30 @@ class Box:
     h: float
     solid: bool = True
     bug: int = 0          # the box is only (non-)solid when this bug is on
+    kind: str = "building"
 
     def contains(self, x: float, z: float, r: float = 0.0) -> bool:
         return self.x0 - r < x < self.x1 + r and self.z0 - r < z < self.z1 + r
 
 
-# Town layout (x and z from -60 to 60): a plaza in the middle, market to the east, park to the west,
-# an alley to the north, a garage to the south.
-BOXES = [
-    Box("wall_n", -60, 59, 60, 60, 8), Box("wall_s", -60, -60, 60, -59, 8),
-    Box("wall_e", 59, -60, 60, 60, 8), Box("wall_w", -60, -60, -59, 60, 8),
-    Box("town_hall", -8, 12, 8, 24, 14),
-    Box("shop_a", 20, 10, 32, 22, 9), Box("shop_b", 36, 10, 48, 22, 9),
-    Box("market_hall", 22, -22, 44, -6, 7, solid=False, bug=3),     # bug 3: walls without colliders
-    Box("garage_l", -6, -46, -4, -30, 5), Box("garage_r", 4, -46, 6, -30, 5), Box("garage_back", -6, -48, 6, -46, 5),
-    Box("garage_door", -4, -31, 4, -30, 4),                           # opens with the key (bug 10: without)
-    Box("corner_a", 9.4, -38, 10, -34, 3), Box("corner_b", 6.6, -38.6, 10, -38, 3),  # bug 4: a corner that holds
-    Box("park_wall", -40, 26, -20, 27, 1),
-    Box("invisible_fence", -36, -2, -35, 14, 3, solid=False, bug=2),   # bug 2: invisible wall
-    Box("crate", 4, 2, 5.2, 3.2, 1.2),                                 # bug 5: launches the player
-    Box("vending", -12, 2, -11, 3, 2),                                 # bug 7: crash on second use
-]
-HOLE = Box("alley_hole", -2, 44, 2, 48, 0)                            # bug 1: missing floor collider
-CANAL = (-58.0, -20.0, -52.0, 26.0)                                    # water: drowning kills and respawns
-ZONES = {"corner": (6.6, -38, 9.4, -34), "canal": CANAL, "plaza": (-18, -18, 18, 10), "market": (20, -26, 50, -2), "park": (-50, -20, -20, 26),
-         "alley": (-6, 30, 6, 58), "garage": (-8, -50, 12, -28), "shops": (18, 8, 50, 26)}
-TELEPORTS = {"plaza": (0, 0, 0, 0), "market": (20.5, 0, -14, 90), "park": (-22, 0, 4, 270),
-             "alley": (0, 0, 32, 0), "garage": (0, 0, -24, 180), "crate": (4.6, 0, 0.5, 0),
-             "vending": (-11.5, 0, 0.5, 0), "corner": (8, 0, -31, 180), "coin": (-30, 0, 10, 0),
-             "billboard": (10, 0, 0, 90), "canal": (-49, 0, 0, 270)}
-COIN = (-30.0, 14.0)
-KEY = (14.0, -20.0)
-BILLBOARD = (14.0, 4.0)
-BOUNDS = {"min": [-60, -5, -60], "max": [60, 60, 60]}  # below -5 m = fallen through the world
+# The town layout is one JSON file shared with the Unity city, so the mock and the real game cannot drift apart.
+# Plaza in the middle, market to the east, park to the west, an alley to the north, a garage to the south.
+LAYOUT_PATH = Path(__file__).resolve().parents[2] / "unity3d" / "Assets" / "City" / "Resources" / "city_layout.json"
+LAYOUT = json.loads(LAYOUT_PATH.read_text())
+BOXES = [Box(b["name"], b["x0"], b["z0"], b["x1"], b["z1"], b["h"], b.get("solid", True), b.get("bug", 0), b["kind"])
+         for b in LAYOUT["boxes"]]
+BOX = {b.name: b for b in BOXES}
+HOLE = Box(LAYOUT["hole"]["name"], *LAYOUT["hole"]["rect"], 0)                 # bug 1: missing floor collider
+CANAL = tuple(LAYOUT["canal"])                                                 # water: drowning kills and respawns
+ZONES = {z["name"]: tuple(z["rect"]) for z in LAYOUT["zones"]}
+TELEPORTS = {t["name"]: (t["x"], t["y"], t["z"], t["yaw"]) for t in LAYOUT["teleports"]}
+COIN, KEY, BILLBOARD = tuple(LAYOUT["coin"]), tuple(LAYOUT["key"]), tuple(LAYOUT["billboard"])
+VENDING_USE, DOOR_USE = tuple(LAYOUT["vending_use"]), tuple(LAYOUT["door_use"])
+SPAWN, BAD_RESPAWN = tuple(LAYOUT["spawn"]), tuple(LAYOUT["bad_respawn"])
+BOUNDS, KILL_Y = LAYOUT["bounds"], LAYOUT["kill_y"]   # below bounds min y = fallen through the world
+_P = LAYOUT["player"]
+DT, GRAVITY, WALK, SPRINT, JUMP_V, TURN = 1 / 30, _P["gravity"], _P["walk"], _P["sprint"], _P["jump"], _P["turn"]
+RADIUS, HEIGHT = _P["radius"], _P["height"]
 
 
 class MockTown3D:
@@ -81,7 +70,7 @@ class MockTown3D:
         self.bugs = set(ids)
 
     def reset(self, checkpoint: str | None, seed: int):
-        x, y, z, yaw = TELEPORTS.get(checkpoint or "", (0, 0, -4, 0))
+        x, y, z, yaw = TELEPORTS.get(checkpoint or "", SPAWN)
         self.x, self.y, self.z, self.yaw = float(x), float(y), float(z), float(yaw)
         self.vx = self.vy = self.vz = 0.0
         self.grounded, self.paused, self.input_locked, self.crashed = True, False, False, False
@@ -123,7 +112,7 @@ class MockTown3D:
     # ---------------------------------------------------------------- simulation
     def _solids(self):
         for b in BOXES:
-            if b.name == "garage_door" and (self.door_open or self.has_key):
+            if b.name == "garage_door" and self.door_open:
                 continue
             if b.bug == 2:             # the invisible fence only exists with bug 2
                 if 2 in self.bugs:
@@ -134,15 +123,14 @@ class MockTown3D:
             yield b
 
     def _interact(self) -> None:
-        near = lambda p: math.hypot(self.x - p[0], self.z - p[1]) < 2.5
-        if near(((-12 - 11) / 2, 2.5)):
+        if math.hypot(self.x - VENDING_USE[0], self.z - VENDING_USE[1]) < VENDING_USE[2]:
             self.vending_uses += 1
             if self.vending_uses >= 2 and 7 in self.bugs:   # bug 7: second use dereferences a used item
                 self.errors.append("NullReferenceException: VendingMachine.Dispense item was null")
                 self.crashed = True
             else:
                 self.events.append({"type": "item_dispensed"})
-        if math.hypot(self.x, self.z + 30.5) < 3 and not self.door_open:
+        if math.hypot(self.x - DOOR_USE[0], self.z - DOOR_USE[1]) < DOOR_USE[2] and not self.door_open:
             if self.has_key or 10 in self.bugs:              # bug 10: door opens without the key
                 self.door_open = True
                 self.events.append({"type": "door_opened", "had_key": self.has_key})
@@ -168,7 +156,7 @@ class MockTown3D:
         hit = [b for b in self._solids() if self.y < b.h and (b.contains(nx, self.z, RADIUS) or b.contains(self.x, nz, RADIUS))]
         for b in hit:
             if b.name not in [c["name"] for c in self.contacts]:
-                self.contacts.append({"name": b.name, "visible": b.name != "invisible_fence"})
+                self.contacts.append({"name": b.name, "visible": b.kind != "collider_only"})
         blocked_x = any(b.contains(nx, self.z, RADIUS) and self.y < b.h for b in self._solids())
         blocked_z = any(b.contains(self.x, nz, RADIUS) and self.y < b.h for b in self._solids())
         if not blocked_x:
@@ -182,7 +170,7 @@ class MockTown3D:
             self.y, self.vy, self.grounded = 0.0, 0.0, True
         else:
             self.grounded = False
-        crate = BOXES[-2]
+        crate = BOX["crate"]
         if crate.contains(self.x, self.z, RADIUS + 0.15) and 5 in self.bugs:   # bug 5: physics launch
             self.vy, self.vx = 45.0, 30.0
             self.grounded = False
@@ -196,13 +184,13 @@ class MockTown3D:
             self.key_taken = self.has_key = True
             self.events.append({"type": "key_collected"})
         in_canal = CANAL[0] <= self.x <= CANAL[2] and CANAL[1] <= self.z <= CANAL[3] and self.y <= 0.1
-        if self.y < -15 or in_canal:                          # fell out of the world or drowned: respawn
+        if self.y < KILL_Y or in_canal:                          # fell out of the world or drowned: respawn
             self.deaths += 1
             self.events.append({"type": "death", "cause": "drowned" if in_canal else "fell"})
             if 11 in self.bugs:                               # bug 11: the respawn point sits under the map
-                self.x, self.y, self.z = 0.0, -8.0, -4.0
+                self.x, self.y, self.z = map(float, BAD_RESPAWN)
             else:
-                self.x, self.y, self.z = 0.0, 0.0, -4.0
+                self.x, self.y, self.z = float(SPAWN[0]), float(SPAWN[1]), float(SPAWN[2])
             self.vx = self.vy = self.vz = 0.0
             self.grounded = False
             self.respawned = True
@@ -216,7 +204,7 @@ class MockTown3D:
         return "street"
 
     def _inside_geometry(self) -> bool:
-        hall = next(b for b in BOXES if b.name == "market_hall")  # a closed building: inside it = inside its mesh
+        hall = BOX["market_hall"]  # a closed building: inside it = inside its mesh
         inside_hall = 3 in self.bugs and hall.contains(self.x, self.z) and self.y < hall.h
         return inside_hall or any(b.contains(self.x, self.z) and self.y < b.h - 0.1 for b in self._solids())
 
@@ -242,7 +230,7 @@ class MockTown3D:
         tz = lambda z: h / 2 - z * s
         d.rectangle([tx(-6), tz(58), tx(6), tz(-58)], fill=(120, 120, 125))
         for b in BOXES:
-            if b.name == "invisible_fence":
+            if b.kind == "collider_only":
                 continue
             col = (150, 120, 100)
             if b.name == "garage_door" and self.door_open:

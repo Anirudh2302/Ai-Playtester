@@ -1,0 +1,36 @@
+"""Short scripted plays that trigger each seeded 3D bug, used to check a game against the oracles.
+
+The same scripts run against the Python mock (tests/test_protocol3d.py) and against a real build
+(scripts/check_game3d.py), so they double as a parity check: Unity and the mock must agree.
+"""
+from __future__ import annotations
+
+from ..oracles.rules3d import OracleSuite3D
+
+# bug id -> (teleport to start from, actions)
+SCRIPTS: dict[int, tuple[str | None, list[str]]] = {
+    1: ("alley", ["forward"] * 40),
+    2: ("park", ["forward"] * 30 + ["turn_left", "forward", "forward", "turn_right", "turn_right", "forward", "forward"] + ["forward"] * 6),
+    3: ("market", ["forward"] * 12),
+    4: ("corner", ["forward"] * 8 + ["back"] * 4 + ["left"] * 4 + ["right"] * 4),
+    5: ("crate", ["forward"] * 3),
+    6: (None, ["sprint", "pause", "pause"] + ["forward", "back", "left", "right"] * 3),
+    7: ("vending", ["interact", "interact"]),
+    8: ("market", ["noop"] * 4),
+    10: ("garage", ["forward"] * 11 + ["interact"]),
+    11: ("canal", ["forward"] * 6 + ["noop"] * 40),
+    12: ("coin", ["forward"] * 10),
+}
+
+
+def play_script(env, script, checkpoint=None, on_step=None):
+    """Play a list of actions; return the last observation and every finding as a bug dict (as reports store them)."""
+    oracles, found = OracleSuite3D(), []
+    obs = env.reset(checkpoint=checkpoint)
+    for i, a in enumerate(script):
+        obs = env.step(a)
+        if on_step:
+            on_step(i, a, obs)
+        for f in oracles.check(obs.step, a, obs.state):
+            found.append({"kind": f.kind, "title": f.title, "zone": f.zone, "evidence": f.evidence})
+    return obs, found

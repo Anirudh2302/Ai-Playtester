@@ -1,0 +1,10 @@
+{
+  "name": "com.aiplaytester.sdk",
+  "version": "0.1.0",
+  "displayName": "AI Playtester SDK",
+  "description": "Lets the AI Playtester agent drive a Unity game: a playtester protocol v1 server (JSON lines over TCP), lockstep stepping, frame capture, and automatic error and FPS reporting. Implement IPlaytesterGame and call PlaytesterHost.Attach.",
+  "unity": "6000.0",
+  "license": "MIT",
+  "author": { "name": "AI Playtester" },
+  "keywords": ["testing", "qa", "ai", "agent", "playtest"]
+}

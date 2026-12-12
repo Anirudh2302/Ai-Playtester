@@ -3,6 +3,7 @@ import pytest
 
 from playtester.env.mock3d import MockTown3D
 from playtester.env.protocol_env import ProtocolEnv, ProtocolError
+from playtester.eval.bug_scripts3d import SCRIPTS, play_script
 from playtester.eval.ground_truth3d import SEEDED_3D
 from playtester.oracles.rules3d import OracleSuite3D
 from playtester.sdk.server import ProtocolServer
@@ -13,15 +14,7 @@ def connect(bugs):
     return ProtocolEnv(bug_seed=bugs, port=server.port, connect_timeout=5)
 
 
-def run(env, script, checkpoint=None):
-    """Play a list of actions; return every finding as a bug dict (like reports store them)."""
-    oracles, found = OracleSuite3D(), []
-    obs = env.reset(checkpoint=checkpoint)
-    for a in script:
-        obs = env.step(a)
-        for f in oracles.check(obs.step, a, obs.state):
-            found.append({"kind": f.kind, "title": f.title, "zone": f.zone, "evidence": f.evidence})
-    return obs, found
+run = play_script
 
 
 def matches(found, bug_id):
@@ -37,21 +30,6 @@ def test_handshake_and_frames():
         env.call("teleport_everywhere")     # unknown command: an error reply, not a dropped connection
     assert env.step("forward").state["z"] > obs.state["z"]
     env.close()
-
-
-SCRIPTS = {
-    1: ("alley", ["forward"] * 40),
-    2: ("park", ["forward"] * 30 + ["turn_left", "forward", "forward", "turn_right", "turn_right", "forward", "forward"] + ["forward"] * 6),
-    3: ("market", ["forward"] * 12),
-    4: ("corner", ["forward"] * 8 + ["back"] * 4 + ["left"] * 4 + ["right"] * 4),
-    5: ("crate", ["forward"] * 3),
-    6: (None, ["sprint", "pause", "pause"] + ["forward", "back", "left", "right"] * 3),
-    7: ("vending", ["interact", "interact"]),
-    8: ("market", ["noop"] * 4),
-    10: ("garage", ["forward"] * 11 + ["interact"]),
-    11: ("canal", ["forward"] * 6 + ["noop"] * 40),
-    12: ("coin", ["forward"] * 10),
-}
 
 
 @pytest.mark.parametrize("bug_id", sorted(SCRIPTS))

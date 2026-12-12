@@ -17,3 +17,18 @@ unity/*.sln
 results/
 Builds/
 unity/*.slnx
+# Unity 3D city project
+unity3d/[Ll]ibrary/
+unity3d/[Tt]emp/
+unity3d/[Oo]bj/
+unity3d/[Bb]uild/
+unity3d/[Bb]uilds/
+unity3d/[Ll]ogs/
+unity3d/[Uu]ser[Ss]ettings/
+unity3d/*.csproj
+unity3d/*.sln
+unity3d/*.slnx
+# CC0 textures are fetched by scripts/fetch_city_assets.py; materials are generated from them in the editor
+unity3d/Assets/City/Textures/*
+!unity3d/Assets/City/Textures/CREDITS.md
+unity3d/Assets/City/Resources/CityMaterials*

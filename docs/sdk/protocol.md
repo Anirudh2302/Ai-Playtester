@@ -43,7 +43,10 @@ Unknown commands reply `ok: false`; a client must not treat that as a crash.
  }}
 ```
 
-Required state keys: `x y z yaw grounded zone events errors fps`. Coordinates are engine units (metres in Unity),
+Required state keys: `x y z yaw grounded zone events errors fps`. Optional keys the 3D oracles use: `vel` (m/s),
+`inside_geometry` (the player is inside a mesh that should be solid), `bounds` (leaving it = out of the world),
+`contacts` (`[{"name": "fence", "visible": false}]`: colliders the player pushed against this step, and whether
+anything is drawn there), `deaths`, `paused`. Coordinates are engine units (metres in Unity),
 `y` up. `events` and `errors` hold only what happened during this step. Games may add any other keys; the agent
 passes them to the model as debug state.
 
