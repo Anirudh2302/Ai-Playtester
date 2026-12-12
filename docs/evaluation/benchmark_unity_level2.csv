@@ -1,0 +1,16 @@
+setup,level,run,model,seeded,found,recall,reported,precision,found_ids,first_bug_step,reproduced,levels_completed,coverage_tiles,steps,llm_calls,seconds
+random,2,0,none (random policy),12,1,0.083,1,1.0,4,80,1,0,5,1000,0,76.3
+random,2,1,none (random policy),12,1,0.083,1,1.0,4,86,1,0,10,1000,0,76.5
+random,2,2,none (random policy),12,1,0.083,1,1.0,4,52,1,0,5,1000,0,74.1
+explorer,2,0,none (explorer policy),12,4,0.333,5,1.0,2 3 4 8,15,3,0,86,1000,0,102.2
+explorer,2,1,none (explorer policy),12,4,0.333,5,1.0,2 4 6 8,28,4,0,103,1000,0,98.8
+explorer,2,2,none (explorer policy),12,2,0.167,3,1.0,4 8,20,3,0,59,1000,0,81.7
+rl,2,0,none (rl policy),12,2,0.167,2,1.0,6 8,20,1,5,139,1000,0,78.1
+rl,2,1,none (rl policy),12,2,0.167,2,1.0,6 8,20,1,5,158,1000,0,78.2
+rl,2,2,none (rl policy),12,3,0.25,4,1.0,2 6 8,20,2,4,144,1000,0,96.1
+llm,2,0,ollama/qwen3-vl:4b-instruct,12,8,0.667,24,1.0,2 3 4 5 6 7 8 9,26,5,3,171,1000,159,549.5
+llm,2,1,ollama/qwen3-vl:4b-instruct,12,8,0.667,10,1.0,2 3 4 5 6 7 8 10,80,7,2,131,1000,142,447.1
+llm,2,2,ollama/qwen3-vl:4b-instruct,12,8,0.667,11,1.0,2 3 4 5 6 7 8 10,106,6,3,189,1000,161,520.2
+llm-heuristic,2,0,ollama/qwen3-vl:4b-instruct,12,7,0.583,10,1.0,2 3 4 5 6 7 8,23,7,1,101,1000,133,438.7
+llm-heuristic,2,1,ollama/qwen3-vl:4b-instruct,12,8,0.667,9,1.0,1 2 3 5 6 7 8 10,23,2,3,201,1000,164,539.9
+llm-heuristic,2,2,ollama/qwen3-vl:4b-instruct,12,8,0.667,15,1.0,2 3 4 5 6 7 8 9,75,6,2,143,1000,144,455.4

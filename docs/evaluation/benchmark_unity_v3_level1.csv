@@ -1,0 +1,7 @@
+setup,level,run,model,seeded,found,recall,reported,precision,found_ids,first_bug_step,reproduced,levels_completed,coverage_tiles,steps,llm_calls,seconds
+rl,1,0,none (rl policy),12,3,0.25,3,1.0,1 6 8,94,1,1,110,1000,0,88.5
+rl,1,1,none (rl policy),12,2,0.167,2,1.0,6 8,98,0,6,150,1000,0,85.9
+rl,1,2,none (rl policy),12,1,0.083,1,1.0,1,48,1,0,40,1000,0,73.7
+llm,1,0,ollama/qwen3-vl:4b-instruct,12,8,0.667,9,1.0,1 2 3 4 5 6 7 8,45,6,4,173,1000,148,446.9
+llm,1,1,ollama/qwen3-vl:4b-instruct,12,5,0.417,5,1.0,1 2 5 6 7,30,4,1,101,1000,144,423.8
+llm,1,2,ollama/qwen3-vl:4b-instruct,12,8,0.667,8,1.0,1 2 3 4 5 6 7 10,36,6,1,175,1000,180,538.5

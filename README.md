@@ -55,8 +55,9 @@ flowchart LR
 ```
 
 Every environment step runs the rule oracles, updates the coverage map and keeps a rolling clip
-buffer, so a finding comes with a GIF and the input sequence that led to it. Replay verification
-of findings runs on the Python mock today; on the Unity build it is the next step.
+buffer, so a finding comes with a GIF and the input sequence that led to it. At report time each
+rule finding is replayed on the game from its start point and marked confirmed only if the same
+oracle fires again; only confirmed bugs are filed as GitHub issues.
 
 | Part | What it does |
 | --- | --- |
@@ -105,21 +106,24 @@ Unity: see [docs/unity-setup.md](docs/unity-setup.md).
 
 ## Evaluation
 
-Unity build, 12 seeded bugs, 3 runs x 1000 steps per setup (full table and analysis in
-[docs/evaluation](docs/evaluation/README.md)):
+Unity build, 12 seeded bugs, 3 runs x 1000 steps per setup. Level 1 is the level the RL explorer was trained on and
+the prompts were tuned on; level 2 is held out (new layout, same bug types, never trained or tuned on). Full tables
+and analysis: [docs/evaluation](docs/evaluation/README.md).
 
-| Setup | Recall | Precision | Tiles explored | Levels cleared |
-| --- | --- | --- | --- | --- |
-| random | 0.08 | 1.00 | 6.7 | 0 |
-| scripted explorer | 0.22 | 1.00 | 60.7 | 0 |
-| RL explorer (PPO + curiosity) | 0.22 | 1.00 | 130.3 | 2.67 |
-| **LLM agent (Qwen3-VL + RL tool + QA probes)** | **0.58** | 0.90 | 159.0 | 1.67 |
-| LLM agent, heuristic movement (ablation) | 0.61 | 1.00 | 117.7 | 1.33 |
+| Setup | Recall, level 1 | Recall, level 2 (held out) | Precision (both) |
+| --- | --- | --- | --- |
+| random | 0.08 | 0.08 | 1.00 |
+| scripted explorer | 0.22 | 0.28 | 1.00 |
+| RL explorer (PPO + curiosity) | 0.22 | 0.19 | 1.00 |
+| **LLM agent (Qwen3-VL + RL tool + QA probes)** | **0.58** | **0.67** | 0.90 / 1.00 |
+| LLM agent, heuristic movement (ablation) | 0.61 | 0.64 | 1.00 |
 
-The LLM agent finds over twice as many bugs as RL exploration alone, because most seeded bugs need
-a deliberate interaction (pausing mid-air, picking up twice, opening a door from the wrong side)
-rather than just coverage. Bugs 11 and 12 were never found. Reproduce with
-`python scripts/benchmark.py --build Builds/Windows/GlitchGarden.exe --setups random,explorer,rl,llm,llm-heuristic --runs 3`.
+The LLM agent finds about three times as many bugs as RL exploration alone, and holds up on the level it never saw,
+because most seeded bugs need a deliberate interaction (pausing mid-air, picking up twice, opening a door from the
+wrong side) rather than just coverage. Every rule finding is replayed on the game before it is filed: 73% of the LLM
+agent's level 1 reports reproduce exactly (timing-driven ones, like a patrolling enemy, do not yet). Bugs 11 and 12
+were never found. Reproduce with
+`python scripts/benchmark.py --build Builds/Windows/GlitchGarden.exe --level 2 --setups random,explorer,rl,llm,llm-heuristic --runs 3`.
 
 ## Ethics
 

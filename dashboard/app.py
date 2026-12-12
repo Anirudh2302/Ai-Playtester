@@ -101,17 +101,27 @@ with detail:
 with bench:
     st.markdown("12 seeded bugs, 3 runs x 1000 steps per setup. Recall = share of seeded bugs found; "
                 "precision = share of reports that are real seeded bugs. Details: `docs/evaluation/README.md`.")
+    TITLES = {"benchmark_unity_v2": "Level 1 (trained and tuned on), 12 seeded bugs",
+              "benchmark_unity_level2": "Level 2 (held out: never trained or tuned on), 12 seeded bugs",
+              "benchmark_unity_v3_level1": "Level 1 rerun with the replay check"}
     csvs = sorted((ROOT / "docs" / "evaluation").glob("benchmark_*.csv")) + sorted((ROOT / "results").glob("*.csv"))
     csvs = [c for c in csvs if not c.stem.endswith("_raw")]
+    order = list(TITLES)
+    csvs.sort(key=lambda c: order.index(c.stem) if c.stem in order else len(order))
     if not csvs:
         st.info("Run `python scripts/benchmark.py` to produce results/benchmark.csv.")
     for c in csvs:
         b = pd.read_csv(c)
-        st.subheader(c.stem)
+        st.subheader(TITLES.get(c.stem, c.stem))
         cols = {"recall": ("recall", "mean"), "recall_sd": ("recall", "std"), "precision": ("precision", "mean"),
                 "coverage": ("coverage_tiles", "mean"), "runs": ("run", "count")}
         if "levels_completed" in b:
             cols["levels"] = ("levels_completed", "mean")
+        if "reproduced" in b:
+            cols["reported"] = ("reported", "sum")
+            cols["replay_confirmed"] = ("reproduced", "sum")
         agg = b.groupby("setup").agg(**cols).sort_values("recall")
+        if "replay_confirmed" in agg:
+            agg["replay_rate"] = agg["replay_confirmed"] / agg["reported"].where(agg["reported"] > 0)
         st.dataframe(agg.round(3), use_container_width=True)
         st.bar_chart(agg[["recall", "precision"]], stack=False)
