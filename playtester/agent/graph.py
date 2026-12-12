@@ -36,6 +36,7 @@ class AgentState(TypedDict, total=False):
     pending: dict[str, Any]
     log: list[dict[str, Any]]
     probes_done: list[str]
+    probe_spots: list[str]
     done: bool
 
 

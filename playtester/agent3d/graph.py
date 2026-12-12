@@ -22,7 +22,10 @@ from ..oracles.rules import Finding
 from ..oracles.rules3d import OracleSuite3D
 from . import prompts
 from .navigation import Coverage3D, FrontierExplorer, RandomPolicy3D
-from .probes import PROBES3D, default_spot, untried3d
+from .probes import PROBES3D, default_spot, spots_for, untried3d
+
+# words that mean the model is reading the HUD rather than seeing a rendering bug (rule oracles own game logic)
+HUD_WORDS = ("hud", " ui ", "counter", "coins 0", "score", "coin count")
 
 STATE_KEYS = ["x", "y", "z", "yaw", "grounded", "zone", "fps", "deaths", "coins", "has_key", "paused", "inside_geometry"]
 
@@ -144,12 +147,15 @@ def build_graph(rt: Runtime3D):
         if plan.get("subgoal") and (not goals or goals[-1] != plan["subgoal"]):
             goals.append(plan["subgoal"])
         for a in (plan.get("anomalies") or [])[:2]:
-            if isinstance(a, str) and len(a) > 8:
-                f = Finding("visual", a[:100], rt.obs.step, (float(s.get("x", 0)), float(s.get("z", 0))),
-                            s.get("zone", "main"), source="llm")
-                if rt.bugs.add(f, rt.replay):
-                    rt.clips[f.signature] = list(rt.frames)
-                    rt.bug_times[f.signature] = time.time() - rt.t0
+            if not isinstance(a, str) or len(a) <= 8 or any(w in f" {a.lower()} " for w in HUD_WORDS):
+                continue
+            zone = s.get("zone", "main")
+            if any(b["kind"] == "visual" and b["zone"] == zone for b in rt.bugs.bugs.values()):
+                continue   # one visual report per area: the vision model tends to describe the same thing many ways
+            f = Finding("visual", a[:100], rt.obs.step, (float(s.get("x", 0)), float(s.get("z", 0))), zone, source="llm")
+            if rt.bugs.add(f, rt.replay):
+                rt.clips[f.signature] = list(rt.frames)
+                rt.bug_times[f.signature] = time.time() - rt.t0
         return {"pending": plan, "goals": goals[-10:], "decisions": st.get("decisions", 0) + 1}
 
     def act(st: AgentState) -> AgentState:
@@ -157,15 +163,34 @@ def build_graph(rt: Runtime3D):
         tool = plan.get("tool") if isinstance(plan.get("tool"), dict) else {}
         before_cells, before_bugs = rt.coverage.size, len(rt.bugs.bugs)
         steps, probes_done, did = st.get("step", 0), list(st.get("probes_done", [])), []
+        probe_spots = list(st.get("probe_spots", []))
         name = tool.get("name")
+        repeated = False
         if name == "probe" and tool.get("test") in PROBES3D:
-            spot = tool.get("at") if tool.get("at") in teleports else default_spot(tool["test"], teleports)
+            test = tool["test"]
+            spot = tool.get("at") if tool.get("at") in teleports else default_spot(test, teleports)
+            if f"{test}@{spot}" in probe_spots:
+                # The same probe in the same place teaches nothing new (a small model easily loops on one idea):
+                # try it somewhere else that fits, else the next untried probe, else explore.
+                repeated = True
+                others = [t for t in spots_for(test, teleports) if f"{test}@{t}" not in probe_spots]
+                todo = untried3d(probes_done)
+                if others:
+                    spot = others[0]
+                elif todo:
+                    test, spot = todo[0], default_spot(todo[0], teleports)
+                else:
+                    name = "explore"
+                    tool = {"name": "explore", "steps": cfg.actions_per_decision * 3}
+        if name == "probe" and tool.get("test") in PROBES3D:
             rt.reset(checkpoint=spot)  # no matching spot: start from the spawn, on calm ground
             steps += 1
-            did = PROBES3D[tool["test"]]["actions"]
+            did = PROBES3D[test]["actions"]
             steps = run_actions(did, steps)
-            if tool["test"] not in probes_done:
-                probes_done.append(tool["test"])
+            if test not in probes_done:
+                probes_done.append(test)
+            probe_spots.append(f"{test}@{spot}")
+            tool = {**tool, "test": test, "at": spot}
         elif name == "go_to" and tool.get("at") in teleports:
             rt.reset(checkpoint=tool["at"])
             steps += 1
@@ -190,12 +215,16 @@ def build_graph(rt: Runtime3D):
                  "tool": name, "actions": did[:20], "new_cells": rt.coverage.size - before_cells,
                  "new_bugs": len(rt.bugs.bugs) - before_bugs}
         if name == "probe":
-            entry["probe"] = tool.get("test")
-        return {"step": steps, "log": (st.get("log", []) + [entry])[-500:], "probes_done": probes_done}
+            entry["probe"] = f"{tool.get('test')}@{tool.get('at')}"
+            entry["new_probe"] = len(probe_spots) > len(st.get("probe_spots", []))
+        if repeated:
+            entry["redirected"] = True
+        return {"step": steps, "log": (st.get("log", []) + [entry])[-500:], "probes_done": probes_done,
+                "probe_spots": probe_spots}
 
     def assess(st: AgentState) -> AgentState:
         last = st["log"][-1]
-        progress = last["new_cells"] > 0 or last["new_bugs"] > 0 or bool(last.get("probe"))
+        progress = last["new_cells"] > 0 or last["new_bugs"] > 0 or bool(last.get("new_probe"))
         return {"stall": 0 if progress else st.get("stall", 0) + 1, "done": st["step"] >= cfg.max_steps}
 
     def reflect(st: AgentState) -> AgentState:
@@ -243,6 +272,8 @@ def run_playtest3d(cfg: RunConfig, env: Any, llm: Any = None) -> dict[str, Any]:
         llm = make_client(cfg.llm_provider, cfg.llm_model, cfg.llm_api_key)
     explorer = (RandomPolicy3D(seed=cfg.seed) if cfg.policy == "random" and not cfg.use_llm
                 else FrontierExplorer(seed=cfg.seed))
+    if cfg.mission == RunConfig.mission:   # the default mission is the 2D one
+        cfg.mission = prompts.MISSION
     rt = Runtime3D(cfg=cfg, env=env, llm=llm, explorer=explorer)
     rt.reset()
     try:

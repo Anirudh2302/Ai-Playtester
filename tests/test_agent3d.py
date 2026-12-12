@@ -41,3 +41,20 @@ def test_probes_find_most_seeded_bugs_and_replay_confirms_them(tmp_path):
 def test_clean_town_gives_no_findings(tmp_path):
     _, bugs = play([], tmp_path)
     assert bugs == []
+
+
+class LoopingLLM:
+    """What qwen3-vl:4b did on the first Unity benchmark: the same probe every time, plus HUD-reading 'bugs'."""
+
+    def json_chat(self, system, user, images=None):
+        return {"subgoal": "check coins", "tool": {"name": "probe", "test": "collect_and_check", "at": "plaza"},
+                "anomalies": ["UI shows 'Coins 0' but a coin is visually present", "The coin counter does not update"]}
+
+
+def test_a_looping_model_is_redirected_and_hud_reports_are_dropped(tmp_path):
+    cfg = RunConfig(bug_seed=list(SEEDED_3D), max_steps=450, use_llm=True, out_dir=str(tmp_path))
+    summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg), llm=LoopingLLM())
+    bugs = json.loads(Path(summary["dir"], "bugs.json").read_text())
+    assert not [b for b in bugs if b["kind"] == "visual"]          # HUD readings never become bug reports
+    found = {i for i in SEEDED_3D if any(SEEDED_3D[i][1](b) for b in bugs)}
+    assert len(found) >= 6, found                                     # the loop is broken: other probes ran

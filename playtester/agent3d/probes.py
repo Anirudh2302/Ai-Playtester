@@ -56,3 +56,11 @@ def default_spot(probe: str, teleports: list[str]) -> str | None:
             if word in t.lower():
                 return t
     return None
+
+
+def spots_for(probe: str, teleports: list[str]) -> list[str]:
+    """Every teleport whose name fits the probe, best match first."""
+    out: list[str] = []
+    for word in PROBES3D[probe]["near"]:
+        out += [t for t in teleports if word in t.lower() and t not in out]
+    return out
