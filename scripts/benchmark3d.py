@@ -21,7 +21,7 @@ def score(bugs: list[dict], seeded: list[int]) -> dict:
     found = {i for i in seeded if any(SEEDED_3D[i][1](b) for b in bugs)}
     matched = [b for b in bugs if any(SEEDED_3D[i][1](b) for i in seeded)]
     return {"found": len(found), "found_ids": " ".join(map(str, sorted(found))),
-            "recall": round(len(found) / len(seeded), 3), "reported": len(bugs),
+            "recall": round(len(found) / len(seeded), 3) if seeded else None, "reported": len(bugs),
             "precision": round(len(matched) / len(bugs), 3) if bugs else None}
 
 
@@ -34,8 +34,9 @@ def main() -> None:
     p.add_argument("--steps", type=int, default=1000)
     p.add_argument("--model", default="")
     p.add_argument("--out", default="results/benchmark3d.csv")
+    p.add_argument("--clean", action="store_true", help="no seeded bugs: every report is a false positive")
     a = p.parse_args()
-    seeded, rows = list(SEEDED_3D), []
+    seeded, rows = ([] if a.clean else list(SEEDED_3D)), []
     for setup in a.setups.split(","):
         for run in range(a.runs):
             cfg = RunConfig(bug_seed=seeded, max_steps=a.steps, seed=run, out_dir=f"runs/benchmark3d/{setup}",

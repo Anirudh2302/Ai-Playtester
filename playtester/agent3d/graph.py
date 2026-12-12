@@ -120,6 +120,45 @@ def build_graph(rt: Runtime3D):
                 break
         return steps
 
+    def look_around(steps: int) -> tuple[list[str], int]:
+        """Four views 90 degrees apart, one vision call on a 2x2 mosaic of them (cheaper than four calls)."""
+        views, did = [], []
+        for i in range(4):
+            if rt.obs.frame is not None:
+                views.append(rt.obs.frame.copy())
+            if i < 3 and "turn_right" in actions_ok:
+                did += ["turn_right", "turn_right"]
+                steps = run_actions(["turn_right", "turn_right"], steps)
+        if not views or rt.llm is None:
+            return did, steps
+        w, h = views[0].size
+        mosaic = Image.new("RGB", (w * 2, h * 2))
+        for i, v in enumerate(views):
+            mosaic.paste(v.resize((w, h)), ((i % 2) * w, (i // 2) * h))
+        s = rt.obs.state
+        zone = s.get("zone", "main")
+        try:
+            out = rt.llm.json_chat(prompts.SYSTEM, prompts.INSPECT.format(zone=zone), [mosaic])
+        except Exception:
+            return did, steps
+        for b in (out.get("bugs") or [])[:2] if isinstance(out, dict) else []:
+            if not isinstance(b, dict):
+                continue
+            what = str(b.get("what") or "")
+            conf = b.get("confidence", 0)
+            conf = float(conf) if isinstance(conf, (int, float)) else 0.0
+            if conf < 0.6 or len(what) < 8 or any(w_ in f" {what.lower()} " for w_ in HUD_WORDS):
+                continue
+            if any(x["kind"] == "visual" and x["zone"] == zone for x in rt.bugs.bugs.values()):
+                break
+            title = f"{str(b.get('category') or 'visual').replace('_', ' ')}: {what}"[:100]
+            f = Finding("visual", title, rt.obs.step, (float(s.get("x", 0)), float(s.get("z", 0))), zone,
+                        {"view": b.get("view"), "confidence": conf}, source="llm")
+            if rt.bugs.add(f, rt.replay):
+                rt.clips[f.signature] = list(rt.frames)
+                rt.bug_times[f.signature] = time.time() - rt.t0
+        return did, steps
+
     def decide(st: AgentState) -> AgentState:
         s = rt.obs.state
         if not cfg.use_llm or rt.llm is None:
@@ -175,18 +214,27 @@ def build_graph(rt: Runtime3D):
                 repeated = True
                 others = [t for t in spots_for(test, teleports) if f"{test}@{t}" not in probe_spots]
                 todo = untried3d(probes_done)
+                # every probe has been tried: run one again where it fits but has not been run yet
+                elsewhere = [(p, t) for p in PROBES3D for t in spots_for(p, teleports) if f"{p}@{t}" not in probe_spots]
+                used = {ps.split("@", 1)[1] for ps in probe_spots}
+                elsewhere.sort(key=lambda pt: pt[1] in used)   # places no probe has visited yet come first
                 if others:
                     spot = others[0]
                 elif todo:
                     test, spot = todo[0], default_spot(todo[0], teleports)
+                elif elsewhere:
+                    test, spot = elsewhere[0]
                 else:
                     name = "explore"
                     tool = {"name": "explore", "steps": cfg.actions_per_decision * 3}
         if name == "probe" and tool.get("test") in PROBES3D:
             rt.reset(checkpoint=spot)  # no matching spot: start from the spawn, on calm ground
             steps += 1
-            did = PROBES3D[test]["actions"]
-            steps = run_actions(did, steps)
+            if test == "look_around":
+                did, steps = look_around(steps)
+            else:
+                did = PROBES3D[test]["actions"]
+                steps = run_actions(did, steps)
             if test not in probes_done:
                 probes_done.append(test)
             probe_spots.append(f"{test}@{spot}")

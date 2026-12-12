@@ -10,8 +10,8 @@ PROBES3D: dict[str, dict] = {
         "actions": ["forward"] * 10 + TURN_AROUND + ["forward"] * 4 + TURN_AROUND + ["sprint"] * 6},
     "sweep_open_ground": {
         "why": "walk long straight lines across open ground; stopping where nothing is visible means an invisible wall",
-        "near": ["park", "field", "plaza", "square"],
-        "actions": ["forward"] * 18 + ["turn_left", "forward", "forward", "turn_right", "turn_right", "forward",
+        "near": ["park", "field", "plaza", "square", "street", "road", "alley"],
+        "actions": ["forward"] * 30 + ["turn_left", "forward", "forward", "turn_right", "turn_right", "forward",
                                        "forward"] + ["forward"] * 6},
     "squeeze_corners": {
         "why": "walk into a tight corner, then try to back out, strafe and jump out",
@@ -38,6 +38,10 @@ PROBES3D: dict[str, dict] = {
         "why": "die on purpose in a hazard (water, a drop), then watch where and how you respawn",
         "near": ["canal", "water", "river", "cliff", "lava"],
         "actions": ["forward"] * 6 + ["noop"] * 30},
+    "look_around": {
+        "why": "stand still, turn a full circle and let the vision model inspect four views for rendering bugs",
+        "near": [], "everywhere": True,
+        "actions": []},   # run by the agent itself: needs the vision model, see agent3d/graph.py
     "collect_and_check": {
         "why": "pick up a collectible and check that its counter goes up",
         "near": ["coin", "pickup", "collectible", "gem"],
@@ -60,6 +64,8 @@ def default_spot(probe: str, teleports: list[str]) -> str | None:
 
 def spots_for(probe: str, teleports: list[str]) -> list[str]:
     """Every teleport whose name fits the probe, best match first."""
+    if PROBES3D[probe].get("everywhere"):
+        return list(teleports)
     out: list[str] = []
     for word in PROBES3D[probe]["near"]:
         out += [t for t in teleports if word in t.lower() and t not in out]

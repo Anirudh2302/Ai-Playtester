@@ -33,3 +33,10 @@ REFLECT = """You made no progress for {stall} decisions. Mission: {mission}. Sta
 Recent subgoals: {recent}. Untried probes: {probes_todo}.
 Write a short reflection: what went wrong and what to try next.
 Reply with JSON: {{"reflection": "...", "new_subgoal": "...", "tool": {{"name": "probe", "test": "...", "at": "..."}}}}"""
+
+INSPECT = """These are four views from one spot in a 3D game, taken while turning a full circle (top left, top right,
+bottom left, bottom right). The figure in the middle of each view is the player. Area: {zone}.
+Look ONLY for rendering bugs: a magenta or checkerboard (missing) texture, an object floating in the air or cut in
+half, stretched or spiky geometry, a hole in a wall or floor you can see through to the sky, flickering surfaces.
+Ignore the HUD text and counters. Most views of a working game have no rendering bug: say so when you see none.
+Reply with JSON: {{"bugs": [{{"what": "short description", "category": "missing_texture|floating_object|broken_mesh|hole|flicker", "view": 1-4, "confidence": 0.0-1.0}}]}}"""
