@@ -63,3 +63,41 @@ reset does not rewind, so a long input sequence can meet them at different momen
 timing. Deterministic replay (resetting game time and the RNG with the level) is the main fix to make next. Reports per
 run are also higher than unique bugs on level 2 (45 reports for 24 bug finds): the same bug reached from different
 zones is reported more than once, so deduplication across zones is the other improvement.
+
+## 3D: Glitch City (Unity 6.7, URP, 2026-12-12)
+
+A second, separate game: a 120 x 120 m town with 12 seeded 3D bugs (`unity3d/`), driven over the engine-agnostic
+playtester protocol through the Unity SDK (`sdk/unity/com.aiplaytester.sdk`), not ML-Agents. Bugs are real engine
+faults where possible: a floor slab without a collider (1), a collider without a renderer (2), a building without
+colliders (3), a corner that holds the player (4), a crate that launches the player (5), input locked after pausing
+mid-sprint (6), a genuine `NullReferenceException` in `VendingMachine.Dispense` (7), a busy loop that drops the frame
+rate in the market (8), a missing-texture checker on a billboard (9), a door that opens without its key (10), a respawn
+point under the map (11), a coin that is not counted (12). 3 runs x 600 steps per setup, local `qwen3-vl:4b-instruct`.
+"Clean" runs use the same build with no bugs switched on, so every report there is a false positive.
+
+### Final results (v6 for the LLM agent, v5 for the baselines; the baselines are deterministic)
+
+| Setup | Recall | Precision | Reports / run | Replay-confirmed | False reports on the clean build | Coverage (2 m cells) | Seconds / run |
+|---|---|---|---|---|---|---|---|
+| Random | 0.083 | 1.00 | 1 | 100% | – | 20 | 56 |
+| Frontier explorer | 0.111 | 1.00 | 1.7 | 100% | – | 137 | 70 |
+| **LLM agent (probes + look-around + replay)** | **1.000** | **1.00** | 14 | 13 of 14 (the visual one cannot replay) | **0 in 3 runs** | 123 | 200 |
+
+### How the agent got there: six rounds on the real build
+
+| Round | LLM recall | Precision | Clean-build reports | What the round showed | Fix |
+|---|---|---|---|---|---|
+| v1 | 0.167 | 0.43-0.60 | – | Repeated one probe from step ~264 (3 cells covered); reported "Coins 0 while a coin is visible" 8 times | Redirect repeated probe/spot pairs; drop HUD readings; one visual report per area |
+| v2 | 0.833 | 1.00 | – | Never probed the alley (bug 1); vision went quiet, missing the billboard (bug 9) | `look_around` vision probe; street sweeps; `--clean` mode |
+| v3 | 0.917 | 1.00 | 0 / 2 runs | Reached the billboard but missed it: a 2x2 mosaic shrank each view to ~384x216 (0/3 seen); one view alone: 3/3 | One vision call per view |
+| v4 | 1.000 | 0.93-1.00 | 1 / 2 runs | The player capsule in shade called "blue object floating in air" | Ask the model to look again |
+| v5 | 1.000 | 0.93-1.00 | 2 / 3 runs | Looking again confirmed 5/5 claims, 2 of them wrong; a decide-step path filed one unchecked | Counterfactual check: grey out the player's screen area and re-inspect; decide-step anomalies logged only |
+| v6 | 1.000 | 1.00 | 0 / 3 runs | The mask kept all 3 true billboard sightings and removed the one player hallucination | – |
+
+Per-run rows: `benchmark3d_unity_v1.csv` to `benchmark3d_unity_v6.csv`. Evidence clips: `clips3d/`.
+
+**Read with care.** These six rounds were tuned on this one city with these 12 bugs, so recall 1.0 is a tuned-on
+number, like level 1 of the 2D game, not a generalisation result. Most fixes are generic (stop loops, check vision
+claims counterfactually, inspect one view at a time), but a held-out 3D layout with different bugs is the test that
+would show it; it is the next step. The model's own self-check was useless (it confirmed its own false claims), while a
+cheap counterfactual test worked: a finding for the report and for anyone building on small local VLMs.

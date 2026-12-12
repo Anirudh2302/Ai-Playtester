@@ -125,6 +125,30 @@ agent's level 1 reports reproduce exactly (timing-driven ones, like a patrolling
 were never found. Reproduce with
 `python scripts/benchmark.py --build Builds/Windows/GlitchGarden.exe --level 2 --setups random,explorer,rl,llm,llm-heuristic --runs 3`.
 
+## 3D: Glitch City and the engine SDK
+
+The same agent also tests a 3D game it reaches through a small engine-agnostic protocol (JSON lines over TCP,
+lockstep time, [spec](docs/sdk/protocol.md)) instead of ML-Agents. A drop-in Unity package
+([`sdk/unity/com.aiplaytester.sdk`](sdk/unity/com.aiplaytester.sdk)) implements it for any Unity game: one interface,
+one call, and the SDK adds frame capture, measured FPS, and every logged error and exception by itself. The test game,
+**Glitch City** ([`unity3d/`](unity3d)), is a URP town built from code with free CC0 Poly Haven textures and 12 seeded
+3D bugs, most of them real engine faults (a floor slab with no collider, a collider with nothing drawn, a genuine
+`NullReferenceException`, a missing texture). A Python twin of the town reads the same layout file, so the agent and
+its oracles are developed and tested in CI without Unity.
+
+| Setup (3 runs x 600 steps, local Qwen3-VL 4B) | Recall | Precision | False reports, bug-free build |
+| --- | --- | --- | --- |
+| random | 0.08 | 1.00 | – |
+| frontier explorer | 0.11 | 1.00 | – |
+| **LLM agent** (QA probes, look-around vision checks, replay) | **1.00** | **1.00** | **0 in 3 runs** |
+
+Recall rose from 0.17 to 1.00 over six rounds on the real build, each fixing what the previous one showed (a looping
+model, HUD misreadings, views shrunk too small to see, the player mistaken for a floating object). The last fix is a
+counterfactual check: grey out the player and ask again; asking the model to "look again" did not work. These numbers
+are tuned on this city; a held-out 3D layout comes next. Details: [docs/evaluation](docs/evaluation/README.md#3d-glitch-city-unity-67-urp-2026-12-12).
+Check any 3D build with `python scripts/check_game3d.py --game path/to/Game.exe` (protocol conformance, determinism,
+seeded-bug parity) and benchmark it with `python scripts/benchmark3d.py --game path/to/Game.exe --setups random,explorer,llm`.
+
 ## Ethics
 
 The agent supports QA testers rather than replacing them: it handles repetitive regression runs and
