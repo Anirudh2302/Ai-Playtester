@@ -120,44 +120,41 @@ def build_graph(rt: Runtime3D):
                 break
         return steps
 
-    def look_around(steps: int) -> tuple[list[str], int]:
-        """Four views 90 degrees apart, one vision call on a 2x2 mosaic of them (cheaper than four calls)."""
-        views, did = [], []
+    def look_around(steps: int) -> tuple[list[str], int, list]:
+        """Four views 90 degrees apart, each shown to the vision model on its own. (A 2x2 mosaic saved three calls,
+        but shrunk each view so far that the 4B model no longer saw the missing-texture checker.)"""
+        did, answers = [], []
         for i in range(4):
-            if rt.obs.frame is not None:
-                views.append(rt.obs.frame.copy())
-            if i < 3 and "turn_right" in actions_ok:
+            if i and "turn_right" in actions_ok:
                 did += ["turn_right", "turn_right"]
                 steps = run_actions(["turn_right", "turn_right"], steps)
-        if not views or rt.llm is None:
-            return did, steps
-        w, h = views[0].size
-        mosaic = Image.new("RGB", (w * 2, h * 2))
-        for i, v in enumerate(views):
-            mosaic.paste(v.resize((w, h)), ((i % 2) * w, (i // 2) * h))
-        s = rt.obs.state
-        zone = s.get("zone", "main")
-        try:
-            out = rt.llm.json_chat(prompts.SYSTEM, prompts.INSPECT.format(zone=zone), [mosaic])
-        except Exception:
-            return did, steps
-        for b in (out.get("bugs") or [])[:2] if isinstance(out, dict) else []:
-            if not isinstance(b, dict):
+            if rt.obs.frame is None or rt.llm is None:
                 continue
-            what = str(b.get("what") or "")
-            conf = b.get("confidence", 0)
-            conf = float(conf) if isinstance(conf, (int, float)) else 0.0
-            if conf < 0.6 or len(what) < 8 or any(w_ in f" {what.lower()} " for w_ in HUD_WORDS):
+            s = rt.obs.state
+            zone = s.get("zone", "main")
+            try:
+                out = rt.llm.json_chat(prompts.SYSTEM, prompts.INSPECT.format(view=i + 1, zone=zone), [rt.obs.frame])
+            except Exception as err:
+                answers.append({"view": i + 1, "error": str(err)[:120]})
                 continue
-            if any(x["kind"] == "visual" and x["zone"] == zone for x in rt.bugs.bugs.values()):
-                break
-            title = f"{str(b.get('category') or 'visual').replace('_', ' ')}: {what}"[:100]
-            f = Finding("visual", title, rt.obs.step, (float(s.get("x", 0)), float(s.get("z", 0))), zone,
-                        {"view": b.get("view"), "confidence": conf}, source="llm")
-            if rt.bugs.add(f, rt.replay):
-                rt.clips[f.signature] = list(rt.frames)
-                rt.bug_times[f.signature] = time.time() - rt.t0
-        return did, steps
+            answers.append({"view": i + 1, "answer": out})
+            for b in (out.get("bugs") or [])[:2] if isinstance(out, dict) else []:
+                if not isinstance(b, dict):
+                    continue
+                what = str(b.get("what") or "")
+                conf = b.get("confidence", 0)
+                conf = float(conf) if isinstance(conf, (int, float)) else 0.0
+                if conf < 0.6 or len(what) < 8 or any(w_ in f" {what.lower()} " for w_ in HUD_WORDS):
+                    continue
+                if any(x["kind"] == "visual" and x["zone"] == zone for x in rt.bugs.bugs.values()):
+                    break
+                title = f"{str(b.get('category') or 'visual').replace('_', ' ')}: {what}"[:100]
+                f = Finding("visual", title, rt.obs.step, (float(s.get("x", 0)), float(s.get("z", 0))), zone,
+                            {"view": i + 1, "confidence": conf}, source="llm")
+                if rt.bugs.add(f, rt.replay):
+                    rt.clips[f.signature] = list(rt.frames)
+                    rt.bug_times[f.signature] = time.time() - rt.t0
+        return did, steps, answers
 
     def decide(st: AgentState) -> AgentState:
         s = rt.obs.state
@@ -203,6 +200,7 @@ def build_graph(rt: Runtime3D):
         before_cells, before_bugs = rt.coverage.size, len(rt.bugs.bugs)
         steps, probes_done, did = st.get("step", 0), list(st.get("probes_done", [])), []
         probe_spots = list(st.get("probe_spots", []))
+        inspected: list = []
         name = tool.get("name")
         repeated = False
         if name == "probe" and tool.get("test") in PROBES3D:
@@ -231,7 +229,7 @@ def build_graph(rt: Runtime3D):
             rt.reset(checkpoint=spot)  # no matching spot: start from the spawn, on calm ground
             steps += 1
             if test == "look_around":
-                did, steps = look_around(steps)
+                did, steps, inspected = look_around(steps)
             else:
                 did = PROBES3D[test]["actions"]
                 steps = run_actions(did, steps)
@@ -264,6 +262,8 @@ def build_graph(rt: Runtime3D):
                  "new_bugs": len(rt.bugs.bugs) - before_bugs}
         if name == "probe":
             entry["probe"] = f"{tool.get('test')}@{tool.get('at')}"
+            if tool.get("test") == "look_around":
+                entry["inspected"] = inspected   # the model's raw answers, kept for the report
             entry["new_probe"] = len(probe_spots) > len(st.get("probe_spots", []))
         if repeated:
             entry["redirected"] = True

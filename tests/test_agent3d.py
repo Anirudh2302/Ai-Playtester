@@ -16,7 +16,7 @@ class ProbeLLM:
         self.i = 0
 
     def json_chat(self, system, user, images=None):
-        if user.startswith("These are four views"):      # the look_around inspection: this stand-in sees nothing
+        if user.startswith("This is one view"):      # the look_around inspection: this stand-in sees nothing
             return {"bugs": []}
         names = list(PROBES3D)
         self.i += 1

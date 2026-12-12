@@ -1,0 +1,6 @@
+setup,game,run,model,seeded,found,found_ids,recall,reported,precision,reproduced,coverage_cells,steps,llm_calls,seconds
+llm,glitch-city,0,ollama/qwen3-vl:4b-instruct,12,11,1 2 3 4 5 6 7 8 10 11 12,0.917,13,1.0,13,110,600,56,167.9
+llm,glitch-city,1,ollama/qwen3-vl:4b-instruct,12,11,1 2 3 4 5 6 7 8 10 11 12,0.917,13,1.0,13,109,600,47,153.3
+llm,glitch-city,2,ollama/qwen3-vl:4b-instruct,12,11,1 2 3 4 5 6 7 8 10 11 12,0.917,13,1.0,13,132,600,34,135.5
+llm-clean,glitch-city,0,ollama/qwen3-vl:4b-instruct,0,0,,,0,,0,94,600,44,112.4
+llm-clean,glitch-city,1,ollama/qwen3-vl:4b-instruct,0,0,,,0,,0,131,600,30,94.0
