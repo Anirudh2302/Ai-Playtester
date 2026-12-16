@@ -157,3 +157,70 @@ The part that did not is the spatial step: choosing where to run which test. On 
 work that should have been the model's. This is the main generalisation finding of the 3D phase. It matches the 2D
 result (level 2: 0.667, down from tuned-on level 1), but the 3D drop is much steeper because more of the 3D agent's
 success came from keyword routing.
+
+## Closing the gap: agent v7, and a third held-out map (2026-12-16)
+
+**The fix (v7).** Before testing, the agent visits every point of interest once. It asks the vision model two
+things about the view there:
+- which probes fit, given a short "what you would see" hint per probe;
+- whether there is a rendering bug, checked with the same player-mask counterfactual as `look_around`.
+
+The answers decide where each probe runs. A place literally named for a probe still comes first. No map-2 or map-3
+words were added anywhere.
+
+**Development rounds on maps 1 and 2.** Map 2 is no longer held out from here on. Each round has 3 seeded runs
+and 3 clean runs per map.
+
+| Round | Map 1 recall | Map 2 recall | Clean reports | What the round showed | Fix |
+|---|---|---|---|---|---|
+| v6 | 1.000 | 0.278 | 0 | Probes placed by map-1 keywords | Survey each place with the model |
+| v7 | 0.722 (0.92, 0.58, 0.67) | 0.917 | 0 | The survey called the player capsule "a blue pill-shaped collectible", so collect_and_check fitted everywhere and used up the budget. The billboard was seen in the survey but never inspected. | Mask the player in the survey; inspect each surveyed view; every probe once before any repeat |
+| v7.1 | 0.528 | 0.167 | 0 | The model chose "explore" at nearly every decision (0 probes in two runs). The mask hid the very object each teleport faces. | Survey the real frame (the prompt names the player); a test plan first, then exploring alternates with untried probe/place pairs; ignore masked rechecks that describe the grey mask |
+| **v7.2** | **0.944** | **0.861** | **0 in 6 runs** | Corner and door placement still depend on how the model reads one view | **frozen** (commit `96271d5`) |
+
+Per-run rows:
+- v7: `benchmark3d_unity_v7_map1.csv` and `benchmark3d_unity_v7_map2.csv`;
+- v7.1: `benchmark3d_unity_v71_dev.csv`;
+- v7.2: `benchmark3d_unity_v72_dev.csv`.
+
+v7.1 is kept on purpose. It shows how sensitive a 4B model's tool choice is to small prompt changes, and why the
+probe schedule needs a guardrail.
+
+**Map 3, the campus: the real held-out test.** It was designed after v7.2 was frozen. It has a new layout and new
+names: quad, library, lawn, boardwalk, boiler room, bins, cashpoint, stairwell, statue, noticeboard, river and gym.
+The spawn faces east, the frame-rate drop sits in its own building (the gym) and not beside the clipping bug, and
+the teleports have different headings. All three maps pass 31/31 game checks on the Unity build.
+
+| Setup (3 x 600 steps) | Map 1 (developed on) | Map 2 (dev from v7) | **Map 3 (held out)** | Precision, map 3 | False reports, clean map 3 |
+|---|---|---|---|---|---|
+| Random | 0.083 | 0.083 | 0.083 | 1.00 | – |
+| Frontier explorer | 0.111 | 0.083 | 0.139 | 1.00 | – |
+| LLM agent v6 | 1.000 | 0.278 (held out) | – | – | – |
+| **LLM agent v7.2** | 0.944 | 0.861 | **0.833** (0.83, 0.75, 0.92) | **1.00** | **0 in 3 runs** |
+
+Per-run rows: `benchmark3d_unity_map3.csv`.
+
+**Found on map 3:**
+- In every run: the hole, the invisible wall, the building with no colliders, the physics launch, the input lock,
+  the cashpoint crash, the door, the respawn death loop and the coin.
+- The noticeboard texture in 2 of 3 runs, and the gym frame drop in 1 of 3.
+
+**Never found:** the stairwell corner trap. The survey described the stairwell as "a paved street" every time, so
+`squeeze_corners` never ran there. The same weakness showed on map 2.
+
+**Caveat.** In one run, the masked recheck that kept the noticeboard report said "missing texture on central
+object". That may describe the grey mask rather than the sign. The report was correct, but the check was weak there.
+
+**Reading.** The honest generalisation number for the frozen agent is about **0.83 recall on an unseen map, with
+no false reports**. It is about 6 to 10 times the baselines, below the 1.0 that was tuned on map 1, and well above
+v6's 0.28 on its first unseen map.
+
+What still limits it is spatial judgement from a single view by a 4B model:
+- telling a corner from a street;
+- telling a gate from a wall;
+- deciding which building is worth walking into.
+
+What carried over cleanly:
+- the oracles;
+- the replay check (all but one or two reports per run replay);
+- the counterfactual vision check.
