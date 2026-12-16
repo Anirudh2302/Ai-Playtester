@@ -105,6 +105,7 @@ with bench:
               "benchmark_unity_level2": "Level 2 (held out: never trained or tuned on), 12 seeded bugs",
               "benchmark_unity_v3_level1": "Level 1 rerun with the replay check",
               "benchmark3d_unity_v6": "3D: Glitch City (Unity, URP), 12 seeded 3D bugs, final agent",
+              "benchmark3d_unity_map2": "3D held-out map 2 (harbour district): frozen agent, new layout and place names",
               "benchmark3d_unity_v5": "3D: Glitch City, all setups (v5, before the player-mask check)",
               "benchmark3d_unity_v1": "3D: Glitch City, first run of the agent (v1, before fixes)"}
     csvs = (sorted((ROOT / "docs" / "evaluation").glob("benchmark_*.csv"))

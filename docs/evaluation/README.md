@@ -101,3 +101,59 @@ number, like level 1 of the 2D game, not a generalisation result. Most fixes are
 claims counterfactually, inspect one view at a time), but a held-out 3D layout with different bugs is the test that
 would show it; it is the next step. The model's own self-check was useless (it confirmed its own false claims), while a
 cheap counterfactual test worked: a finding for the report and for anyone building on small local VLMs.
+
+## 3D held-out map: the harbour district (2026-12-16)
+
+The agent code was frozen at tag `agent3d-frozen-v6` (the version that scored 1.0 above) before map 2 was designed.
+Map 2 (`unity3d/Assets/City/Resources/city_layout2.json`, launch flag `-level 2`) is a new layout with new place names:
+square, warehouse, shops, garden, pier, depot, loading bay, pallets, kiosk, fountain, poster and harbour. It has the
+same 12 bug types, each in a different spot. Nothing in the agent, probes, prompts or oracles was changed after
+seeing map 2. Both maps pass all 31 checks of `check_game3d.py` on the Unity build, so the bugs are there and
+reachable. The setup is the same as before: 3 runs x 600 steps per setup, local `qwen3-vl:4b-instruct`.
+
+| Setup | Recall, map 1 (tuned on) | Recall, map 2 (held out) | Precision, map 2 | False reports, clean map 2 |
+|---|---|---|---|---|
+| Random | 0.083 | 0.083 | 1.00 | – |
+| Frontier explorer | 0.111 | 0.083 (0.00-0.17) | 1.00 | – |
+| **LLM agent** | **1.000** | **0.278** (0.17, 0.33, 0.33) | **1.00** | **0 in 3 runs** |
+
+Per-run rows: `benchmark3d_unity_map2.csv`.
+
+**Found on map 2:**
+- Bug 3 (warehouse without colliders) and bug 8 (frame drop in the warehouse) in every run.
+- Bug 6 (input locked after pausing) and bug 9 (missing texture on the poster) in 2 of 3 runs.
+
+**Never found:** 1 (pier hole), 2 (invisible garden fence), 4 (loading-bay corner), 5 (pallets), 7 (kiosk),
+10 (depot door), 11 (respawn under the map) and 12 (coin).
+
+**Why recall fell.** The probes that did transfer do not depend on place names:
+- `pause_while_moving` runs anywhere.
+- `look_around` runs everywhere.
+- `walk_into_walls` matched "warehouse" through its keyword "house".
+
+Every missed bug sits behind a probe whose place keywords were written in map 1's vocabulary:
+
+| Probe | Map 1 keywords | Map 2 place it needed | Bug lost |
+|---|---|---|---|
+| `squeeze_corners` | "corner", "garage" | loading_bay | 4 |
+| `push_props` | "crate" | pallets | 5 |
+| `double_interact` | "vending", "machine" | kiosk | 7 |
+| `door_without_key` | "garage", "door" | depot | 10 |
+| `die_and_respawn` | "canal", "water" | harbor | 11 |
+| `collect_and_check` | "coin" | fountain | 12 |
+| `sweep_open_ground` | "park", "alley", "square" | garden, pier | 2, 1 |
+
+The 4B model seldom names a place for a probe. The tool layer then picks one by keyword (`default_spot`,
+`spots_for`), and with no match the probe runs from the spawn, where there is nothing to find.
+
+**What this means.** The map-1 score of 1.0 rested heavily on place names that happened to match hand-written keywords.
+
+The parts that did generalise:
+- the oracles;
+- the counterfactual vision check, which found bug 9 on a new object in a new place with zero false reports;
+- precision, which held at 1.00 on map 2.
+
+The part that did not is the spatial step: choosing where to run which test. On map 1 the place names were doing
+work that should have been the model's. This is the main generalisation finding of the 3D phase. It matches the 2D
+result (level 2: 0.667, down from tuned-on level 1), but the 3D drop is much steeper because more of the 3D agent's
+success came from keyword routing.

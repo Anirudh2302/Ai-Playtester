@@ -141,11 +141,14 @@ its oracles are developed and tested in CI without Unity.
 | random | 0.08 | 1.00 | – |
 | frontier explorer | 0.11 | 1.00 | – |
 | **LLM agent** (QA probes, look-around vision checks, replay) | **1.00** | **1.00** | **0 in 3 runs** |
+| LLM agent on **held-out map 2** (frozen code, new layout and place names) | 0.28 | 1.00 | 0 in 3 runs |
 
 Recall rose from 0.17 to 1.00 over six rounds on the real build, each fixing what the previous one showed (a looping
 model, HUD misreadings, views shrunk too small to see, the player mistaken for a floating object). The last fix is a
 counterfactual check: grey out the player and ask again; asking the model to "look again" did not work. These numbers
-are tuned on this city; a held-out 3D layout comes next. Details: [docs/evaluation](docs/evaluation/README.md#3d-glitch-city-unity-67-urp-2026-12-12).
+are tuned on this city. On a held-out second map (the harbour district, agent frozen first), recall fell to 0.28
+while precision stayed at 1.00 with no false reports. The vision checks transferred; choosing *where* to run each
+test did not, because it leaned on map-1 place names ("garage", "crate", "vending") that map 2 does not use. Details: [docs/evaluation](docs/evaluation/README.md#3d-glitch-city-unity-67-urp-2026-12-12).
 Check any 3D build with `python scripts/check_game3d.py --game path/to/Game.exe` (protocol conformance, determinism,
 seeded-bug parity) and benchmark it with `python scripts/benchmark3d.py --game path/to/Game.exe --setups random,explorer,llm`.
 
