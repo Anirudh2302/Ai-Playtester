@@ -183,7 +183,7 @@ namespace GlitchCity
                 var win = MeshObject("windows", obj.transform, CityMesh.Windows(b.Size), Mat("glass"), Vector3.zero, false);
                 win.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             }
-            if (b.name == "market_hall") o.marketCollider = obj.GetComponent<Collider>();
+            if (b.bug == 3) o.marketCollider = obj.GetComponent<Collider>();
             if (b.kind == "door") o.door = obj;
             if (b.kind == "vending")
             {

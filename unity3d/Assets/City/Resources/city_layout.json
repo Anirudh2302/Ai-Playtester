@@ -549,5 +549,13 @@
   "10": "Garage door opens without the key",
   "11": "Respawn point under the map",
   "12": "Coin is not counted"
+ },
+ "name": "Glitch City: town centre (map 1, developed on)",
+ "bug_zones": {
+  "1": "alley",
+  "3": "market",
+  "4": "corner",
+  "8": "market",
+  "11": "plaza"
  }
 }

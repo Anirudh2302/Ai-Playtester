@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from ..oracles.rules3d import OracleSuite3D
 
-# bug id -> (teleport to start from, actions)
+# bug id -> (teleport to start from, actions). Map 2 (held out) has the same bug types at new places; its scripts
+# are the map-1 scripts moved to the matching teleports (the geometry around each teleport is the same distance away).
 SCRIPTS: dict[int, tuple[str | None, list[str]]] = {
     1: ("alley", ["forward"] * 40),
     2: ("park", ["forward"] * 30 + ["turn_left", "forward", "forward", "turn_right", "turn_right", "forward", "forward"] + ["forward"] * 6),
@@ -21,6 +22,19 @@ SCRIPTS: dict[int, tuple[str | None, list[str]]] = {
     11: ("canal", ["forward"] * 6 + ["noop"] * 40),
     12: ("coin", ["forward"] * 10),
 }
+
+# map-1 teleport -> map-2 teleport, for the bug scripts and the checker's fixed spots
+MAP2_TELEPORTS = {"alley": "pier", "park": "garden", "market": "warehouse", "corner": "loading_bay", "crate": "pallets",
+                  "vending": "kiosk", "garage": "depot", "canal": "harbor", "coin": "fountain", "plaza": "square",
+                  "billboard": "poster"}
+
+
+def teleport_for(name: str | None, level: int = 1) -> str | None:
+    return MAP2_TELEPORTS.get(name, name) if level == 2 and name else name
+
+
+def scripts_for(level: int = 1) -> dict[int, tuple[str | None, list[str]]]:
+    return {i: (teleport_for(tp, level), acts) for i, (tp, acts) in SCRIPTS.items()}
 
 
 def play_script(env, script, checkpoint=None, on_step=None):

@@ -2,6 +2,7 @@
 
     python scripts/check_game3d.py --game mock
     python scripts/check_game3d.py --game unity3d/Builds/Windows/GlitchCity.exe
+    python scripts/check_game3d.py --game mock --level 2   # map 2, the held-out harbour district
     python scripts/check_game3d.py --game connect            # a game already running (e.g. Unity Play mode)
 
 Checks: the handshake and required state keys, frames decode, an unknown command is an error reply (not a dropped
@@ -22,8 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from playtester.cli import open_game3d  # noqa: E402
 from playtester.config import RunConfig  # noqa: E402
 from playtester.env.protocol_env import ProtocolError  # noqa: E402
-from playtester.eval.bug_scripts3d import SCRIPTS, play_script  # noqa: E402
-from playtester.eval.ground_truth3d import SEEDED_3D  # noqa: E402
+from playtester.eval.bug_scripts3d import play_script, scripts_for, teleport_for  # noqa: E402
+from playtester.eval.ground_truth3d import seeded_3d  # noqa: E402
 from playtester.sdk import REQUIRED_STATE  # noqa: E402
 
 
@@ -33,10 +34,12 @@ def main() -> int:
     ap.add_argument("--port", type=int, default=7777)
     ap.add_argument("--out", default="results/check3d")
     ap.add_argument("--bugs", default="", help="only these bug scripts, e.g. 1,5")
+    ap.add_argument("--level", type=int, default=1, help="map: 1 = town centre, 2 = harbour district (held out)")
     a = ap.parse_args()
+    SCRIPTS, SEEDED_3D, spot = scripts_for(a.level), seeded_3d(a.level), lambda n: teleport_for(n, a.level)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    env = open_game3d(a.game, a.port, RunConfig(bug_seed=[]))
+    env = open_game3d(a.game, a.port, RunConfig(bug_seed=[], level=a.level))
     results: list[dict] = []
 
     def record(name: str, ok: bool, detail: str = "") -> None:
@@ -76,7 +79,7 @@ def main() -> int:
     record("teleports", True, f"{len(env.teleports)} frames saved")
 
     try:
-        path = env.nav_path("market")
+        path = env.nav_path(spot("market"))
         record("nav_path", bool(path.get("points")), f"reachable={path.get('reachable')} points={len(path.get('points', []))}")
     except ProtocolError as err:
         record("nav_path", False, str(err))
@@ -84,7 +87,7 @@ def main() -> int:
     script = ["forward"] * 6 + ["turn_right"] + ["forward"] * 6 + ["jump"] + ["noop"] * 4
     ends = []
     for _ in range(2):
-        last, _ = play_script(env, script, "plaza")
+        last, _ = play_script(env, script, spot("plaza"))
         ends.append((last.state["x"], last.state["y"], last.state["z"]))
     drift = math.dist(*ends)
     record("lockstep determinism", drift < 0.05, f"end positions differ by {drift:.3f} m")
@@ -102,9 +105,9 @@ def main() -> int:
         record(f"bug {bug_id} script clean when off", not clean, json.dumps([f"{b['kind']}:{b['title'][:50]}" for b in clean])[:300])
 
     env.call("set_bugs", ids=[9])
-    save("bug9_on_billboard", env.reset(checkpoint="billboard"))
+    save("bug9_on_billboard", env.reset(checkpoint=spot("billboard")))
     env.call("set_bugs", ids=[])
-    save("bug9_off_billboard", env.reset(checkpoint="billboard"))
+    save("bug9_off_billboard", env.reset(checkpoint=spot("billboard")))
 
     env.close()
     (out / "report.json").write_text(json.dumps(results, indent=1))

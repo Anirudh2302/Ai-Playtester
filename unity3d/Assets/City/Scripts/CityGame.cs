@@ -13,7 +13,7 @@ namespace GlitchCity
     /// <summary>
     /// Glitch City: the 3D test game. A small town with 12 switchable seeded bugs (ids match
     /// playtester/eval/ground_truth3d.py), playable by a human and drivable by the AI Playtester through the SDK.
-    /// Starts by itself in any scene named "City"; launch flags: -bugs 1,4,9 and -playtester-port 7777.
+    /// Starts by itself in any scene named "City"; launch flags: -bugs 1,4,9, -level 2 (the held-out map) and -playtester-port 7777.
     /// </summary>
     public sealed class CityGame : MonoBehaviour, IPlaytesterGame
     {
@@ -49,7 +49,11 @@ namespace GlitchCity
         void Awake()
         {
             Instance = this;
-            layout = CityLayout.Load();
+            int level = PlaytesterArgs.GetInt("-level", 1);
+#if UNITY_EDITOR
+            if (int.TryParse(Environment.GetEnvironmentVariable("PLAYTESTER_LEVEL"), out int editorLevel)) level = editorLevel;
+#endif
+            layout = CityLayout.Load(level);
             foreach (int id in PlaytesterArgs.GetInts("-bugs")) bugs.Add(id);
 #if UNITY_EDITOR
             foreach (var part in (Environment.GetEnvironmentVariable("PLAYTESTER_BUGS") ?? "").Split(','))
@@ -125,12 +129,12 @@ namespace GlitchCity
         {
             if (dt <= 0f || paused) return;   // lockstep frames between agent requests have dt = 0
             Vector3 p = player.transform.position;
-            bool corner = Bug(4) && ZoneRect("corner").ContainsStrict(p.x, p.z);   // 4: the corner's colliders hold the player
+            bool corner = Bug(4) && ZoneRect(BugZone(4)).ContainsStrict(p.x, p.z);   // 4: the corner's colliders hold the player
             player.Simulate(dt, inputLocked ? Vector2.zero : heldMove, heldSprint, heldJump && !inputLocked, corner);
             p = player.transform.position;
             zone = ZoneAt(p);
 
-            var crate = layout.Box("crate");
+            var crate = layout.boxes.First(b => b.kind == "crate");
             if (Bug(5) && crate.rect.ContainsStrict(p.x, p.z, layout.radius + 0.15f))   // 5: overlapping colliders launch the player
             {
                 player.velocity = new Vector3(30f, 45f, 0f);
@@ -159,7 +163,7 @@ namespace GlitchCity
                 var at = Bug(11) ? layout.badRespawn : layout.spawn.position;   // 11: the respawn point sits under the map
                 player.Teleport(at, player.yaw);
             }
-            if (Bug(8) && zone == "market") BusyWait(55);              // 8: an expensive effect in the market
+            if (Bug(8) && zone == BugZone(8)) BusyWait(55);              // 8: an expensive effect in the market
         }
 
         static void BusyWait(int ms)
@@ -205,6 +209,7 @@ namespace GlitchCity
         }
 
         // ------------------------------------------------------------------ queries
+        string BugZone(int id) => layout.bugZones.TryGetValue(id, out var z) ? z : "";
         GroundRect ZoneRect(string name) => layout.zones.First(z => z.Key == name).Value;
 
         string ZoneAt(Vector3 p)
@@ -226,7 +231,7 @@ namespace GlitchCity
         }
 
         // ------------------------------------------------------------------ IPlaytesterGame
-        public string GameName => "glitch-city";
+        public string GameName => layout.level <= 1 ? "glitch-city" : "glitch-city-map" + layout.level;
         public IList<string> Actions => ActionNames;
         public IList<string> Teleports => layout.teleports.Select(t => t.name).ToList();
         public IList<string> Zones => layout.zones.Select(z => z.Key).ToList();

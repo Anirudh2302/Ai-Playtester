@@ -73,7 +73,7 @@ def open_game3d(game: str, port: int, cfg: RunConfig):
         from .env.mock3d import MockTown3D
         from .sdk.server import ProtocolServer
 
-        server = ProtocolServer(MockTown3D()).serve_in_background()
+        server = ProtocolServer(MockTown3D(level=cfg.level)).serve_in_background()
         return ProtocolEnv(bug_seed=cfg.bug_seed, port=server.port, connect_timeout=10)
     if game == "connect":
         return ProtocolEnv(bug_seed=cfg.bug_seed, port=port)

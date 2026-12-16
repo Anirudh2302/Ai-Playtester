@@ -45,6 +45,9 @@ namespace GlitchCity
         public readonly List<KeyValuePair<string, GroundRect>> zones = new List<KeyValuePair<string, GroundRect>>();
         public readonly List<CityTeleport> teleports = new List<CityTeleport>();
         public readonly Dictionary<int, string> bugNames = new Dictionary<int, string>();
+        public readonly Dictionary<int, string> bugZones = new Dictionary<int, string>();   // bug id -> zone it lives in
+        public int level = 1;
+        public string mapName = "";
         public GroundRect hole, canal;
         public Vector2 coin, key, billboard, size;
         public Vector3 vendingUse, doorUse, badRespawn, boundsMin, boundsMax;   // *Use: x, z, radius
@@ -52,12 +55,14 @@ namespace GlitchCity
         public float killY;
         public float radius, height, walk, sprint, jump, gravity, turn;
 
-        public static CityLayout Load()
+        /// <summary>Map 1 is Resources/city_layout.json; map N (2 = the held-out harbour district) is city_layoutN.json.</summary>
+        public static CityLayout Load(int level = 1)
         {
-            var asset = Resources.Load<TextAsset>("city_layout");
-            if (asset == null) throw new System.IO.FileNotFoundException("Resources/city_layout.json is missing");
+            string file = level <= 1 ? "city_layout" : "city_layout" + level;
+            var asset = Resources.Load<TextAsset>(file);
+            if (asset == null) throw new System.IO.FileNotFoundException($"Resources/{file}.json is missing");
             var root = (IDictionary<string, object>)MiniJson.Parse(asset.text);
-            var L = new CityLayout();
+            var L = new CityLayout { level = level, mapName = MiniJson.GetString(root, "name", file) };
 
             foreach (IDictionary<string, object> b in MiniJson.GetList(root, "boxes"))
             {
@@ -109,6 +114,11 @@ namespace GlitchCity
             L.jump = MiniJson.GetFloat(p, "jump", 7);
             L.gravity = MiniJson.GetFloat(p, "gravity", 20);
             L.turn = MiniJson.GetFloat(p, "turn", 45);
+
+            var zonesOfBugs = MiniJson.GetObject(root, "bug_zones");
+            if (zonesOfBugs != null)
+                foreach (var kv in zonesOfBugs)
+                    if (int.TryParse(kv.Key, out int id)) L.bugZones[id] = kv.Value as string;
 
             var bugs = MiniJson.GetObject(root, "bugs");
             if (bugs != null)
