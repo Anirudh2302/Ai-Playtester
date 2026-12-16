@@ -65,10 +65,11 @@ def main() -> int:
         record("unknown command is an error", False, "the game accepted it")
     except ProtocolError:
         record("unknown command is an error", True)
-    z0 = obs.state["z"]
+    p0 = (obs.state["x"], obs.state["z"])
     for _ in range(5):
         obs = env.step("forward")
-    record("forward moves the player", obs.state["z"] > z0 + 0.5, f"z {z0:.2f} -> {obs.state['z']:.2f}")
+    moved = math.dist(p0, (obs.state["x"], obs.state["z"]))   # any spawn heading: map 3 spawns facing east
+    record("forward moves the player", moved > 0.5, f"moved {moved:.2f} m")
     save("after_forward", obs)
     steps_per_s = 6 / max(1e-6, time.time() - t0)
     record("speed", True, f"{steps_per_s:.1f} steps/s")

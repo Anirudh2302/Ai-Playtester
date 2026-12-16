@@ -23,18 +23,28 @@ SCRIPTS: dict[int, tuple[str | None, list[str]]] = {
     12: ("coin", ["forward"] * 10),
 }
 
-# map-1 teleport -> map-2 teleport, for the bug scripts and the checker's fixed spots
+# map-1 teleport -> map-2 / map-3 teleport, for the bug scripts and the checker's fixed spots
 MAP2_TELEPORTS = {"alley": "pier", "park": "garden", "market": "warehouse", "corner": "loading_bay", "crate": "pallets",
                   "vending": "kiosk", "garage": "depot", "canal": "harbor", "coin": "fountain", "plaza": "square",
                   "billboard": "poster"}
 
 
+MAP3_TELEPORTS = {"alley": "boardwalk", "park": "lawn", "market": "library", "corner": "stairwell", "crate": "bins",
+                  "vending": "cashpoint", "garage": "boiler_room", "canal": "river", "coin": "statue", "plaza": "quad",
+                  "billboard": "noticeboard"}
+BUG8_TELEPORT = {3: "gym"}   # map 3 puts the frame-rate drop in its own building (maps 1 and 2: the same as bug 3)
+
+
 def teleport_for(name: str | None, level: int = 1) -> str | None:
-    return MAP2_TELEPORTS.get(name, name) if level == 2 and name else name
+    table = {2: MAP2_TELEPORTS, 3: MAP3_TELEPORTS}.get(level, {})
+    return table.get(name, name) if name else name
 
 
 def scripts_for(level: int = 1) -> dict[int, tuple[str | None, list[str]]]:
-    return {i: (teleport_for(tp, level), acts) for i, (tp, acts) in SCRIPTS.items()}
+    out = {i: (teleport_for(tp, level), acts) for i, (tp, acts) in SCRIPTS.items()}
+    if level in BUG8_TELEPORT:
+        out[8] = (BUG8_TELEPORT[level], SCRIPTS[8][1])
+    return out
 
 
 def play_script(env, script, checkpoint=None, on_step=None):

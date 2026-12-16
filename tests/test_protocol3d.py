@@ -45,18 +45,19 @@ def test_seeded_bug_is_caught_only_when_on(bug_id):
     assert found_clean == [], found_clean   # clean build: no findings at all
 
 
+@pytest.mark.parametrize("level,landmark", [(2, "pier"), (3, "boardwalk")])
 @pytest.mark.parametrize("bug_id", sorted(SCRIPTS))
-def test_held_out_map2_bug_is_caught_only_when_on(bug_id):
-    """Map 2 (harbour district): same bug types at new places, scored with its own zone names."""
+def test_held_out_map_bug_is_caught_only_when_on(bug_id, level, landmark):
+    """Maps 2 (harbour district) and 3 (campus): same bug types at new places, scored with their own zone names."""
     from playtester.eval.bug_scripts3d import scripts_for
     from playtester.eval.ground_truth3d import seeded_3d
 
-    checkpoint, script = scripts_for(2)[bug_id]
-    seeded = seeded_3d(2)
+    checkpoint, script = scripts_for(level)[bug_id]
+    seeded = seeded_3d(level)
     for bugs, want in (([bug_id], True), ([], False)):
-        server = ProtocolServer(MockTown3D(level=2)).serve_in_background()
+        server = ProtocolServer(MockTown3D(level=level)).serve_in_background()
         env = ProtocolEnv(bug_seed=bugs, port=server.port, connect_timeout=5)
-        assert env.info and "pier" in env.teleports and "market" not in env.teleports
+        assert env.info and landmark in env.teleports and "market" not in env.teleports
         _, found = run(env, script, checkpoint)
         env.close()
         assert (any(seeded[bug_id][1](b) for b in found) if want else found == []), found

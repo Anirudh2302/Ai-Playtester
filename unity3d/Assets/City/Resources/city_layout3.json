@@ -1,0 +1,608 @@
+{
+ "_doc": "Glitch City layout, map 3 (held out: designed after the v7 agent was frozen, never used to tune it), shared by the Unity 3D city (unity3d/Assets/City) and the Python mock (playtester/env/mock3d.py). Metres, y up, yaw 0 faces +z. Rects are [x0, z0, x1, z1].",
+ "name": "Glitch City: campus (map 3, held out)",
+ "size": [
+  120,
+  120
+ ],
+ "spawn": [
+  0,
+  0,
+  0,
+  90
+ ],
+ "bad_respawn": [
+  0,
+  -8,
+  0
+ ],
+ "bounds": {
+  "min": [
+   -60,
+   -5,
+   -60
+  ],
+  "max": [
+   60,
+   60,
+   60
+  ]
+ },
+ "kill_y": -15,
+ "boxes": [
+  {
+   "name": "wall_n",
+   "x0": -60,
+   "z0": 59,
+   "x1": 60,
+   "z1": 60,
+   "h": 8,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "wall_s",
+   "x0": -60,
+   "z0": -60,
+   "x1": 60,
+   "z1": -59,
+   "h": 8,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "wall_e",
+   "x0": 59,
+   "z0": -60,
+   "x1": 60,
+   "z1": 60,
+   "h": 8,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "wall_w",
+   "x0": -60,
+   "z0": -60,
+   "x1": -59,
+   "z1": 60,
+   "h": 8,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "library",
+   "x0": 30,
+   "z0": -10,
+   "x1": 50,
+   "z1": 10,
+   "h": 10,
+   "kind": "building",
+   "mat": "brick",
+   "solid": false,
+   "bug": 3
+  },
+  {
+   "name": "gym",
+   "x0": -50,
+   "z0": -50,
+   "x1": -34,
+   "z1": -36,
+   "h": 8,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "cafe",
+   "x0": -50,
+   "z0": -14,
+   "x1": -36,
+   "z1": 0,
+   "h": 9,
+   "kind": "building",
+   "mat": "brick"
+  },
+  {
+   "name": "dorm",
+   "x0": 38,
+   "z0": 28,
+   "x1": 56,
+   "z1": 44,
+   "h": 12,
+   "kind": "building",
+   "mat": "plaster"
+  },
+  {
+   "name": "statue",
+   "x0": 2,
+   "z0": -8,
+   "x1": 4,
+   "z1": -4,
+   "h": 2.5,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "boiler_l",
+   "x0": -51,
+   "z0": 30,
+   "x1": -49,
+   "z1": 46,
+   "h": 5,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "boiler_r",
+   "x0": -41,
+   "z0": 30,
+   "x1": -39,
+   "z1": 46,
+   "h": 5,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "boiler_back",
+   "x0": -51,
+   "z0": 46,
+   "x1": -39,
+   "z1": 48,
+   "h": 5,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "boiler_door",
+   "x0": -49,
+   "z0": 30,
+   "x1": -41,
+   "z1": 31,
+   "h": 4,
+   "kind": "door",
+   "mat": "metal"
+  },
+  {
+   "name": "stair_wall_a",
+   "x0": -2,
+   "z0": -42,
+   "x1": 2,
+   "z1": -41.4,
+   "h": 3,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "stair_wall_b",
+   "x0": 2,
+   "z0": -42,
+   "x1": 2.6,
+   "z1": -38.6,
+   "h": 3,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "lawn_wall",
+   "x0": 20,
+   "z0": -51,
+   "x1": 50,
+   "z1": -50,
+   "h": 1,
+   "kind": "building",
+   "mat": "brick"
+  },
+  {
+   "name": "invisible_fence",
+   "x0": 22,
+   "z0": -36,
+   "x1": 48,
+   "z1": -35,
+   "h": 3,
+   "kind": "collider_only",
+   "mat": "none",
+   "solid": false,
+   "bug": 2
+  },
+  {
+   "name": "bins",
+   "x0": -10.7,
+   "z0": -8.6,
+   "x1": -9.5,
+   "z1": -7.4,
+   "h": 1.2,
+   "kind": "crate",
+   "mat": "metal_dark"
+  },
+  {
+   "name": "cashpoint",
+   "x0": 6,
+   "z0": 10,
+   "x1": 7,
+   "z1": 11,
+   "h": 2,
+   "kind": "vending",
+   "mat": "vending"
+  },
+  {
+   "name": "tree_1",
+   "x0": 23.7,
+   "z0": -46.3,
+   "x1": 24.3,
+   "z1": -45.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "tree_2",
+   "x0": 45.7,
+   "z0": -46.3,
+   "x1": 46.3,
+   "z1": -45.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "tree_3",
+   "x0": 45.7,
+   "z0": -26.3,
+   "x1": 46.3,
+   "z1": -25.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "tree_4",
+   "x0": 23.7,
+   "z0": -27.3,
+   "x1": 24.3,
+   "z1": -26.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "lamp_1",
+   "x0": 3.85,
+   "z0": 31.35,
+   "x1": 4.15,
+   "z1": 31.65,
+   "h": 5,
+   "kind": "lamp",
+   "mat": "metal_dark"
+  },
+  {
+   "name": "lamp_2",
+   "x0": 3.85,
+   "z0": 42.35,
+   "x1": 4.15,
+   "z1": 42.65,
+   "h": 5,
+   "kind": "lamp",
+   "mat": "metal_dark"
+  },
+  {
+   "name": "lamp_3",
+   "x0": 19.85,
+   "z0": 31.35,
+   "x1": 20.15,
+   "z1": 31.65,
+   "h": 5,
+   "kind": "lamp",
+   "mat": "metal_dark"
+  },
+  {
+   "name": "lamp_4",
+   "x0": 19.85,
+   "z0": 42.35,
+   "x1": 20.15,
+   "z1": 42.65,
+   "h": 5,
+   "kind": "lamp",
+   "mat": "metal_dark"
+  }
+ ],
+ "hole": {
+  "name": "boardwalk_hole",
+  "rect": [
+   12,
+   35,
+   16,
+   39
+  ],
+  "bug": 1
+ },
+ "canal": [
+  -58.0,
+  50.0,
+  58.0,
+  58.0
+ ],
+ "surfaces": [
+  {
+   "name": "road_ew",
+   "rect": [
+    -58,
+    20,
+    58,
+    26
+   ],
+   "mat": "asphalt"
+  },
+  {
+   "name": "road_ns",
+   "rect": [
+    -30,
+    -58,
+    -24,
+    18
+   ],
+   "mat": "asphalt"
+  },
+  {
+   "name": "quad",
+   "rect": [
+    -15,
+    -15,
+    15,
+    15
+   ],
+   "mat": "cobble"
+  },
+  {
+   "name": "lawn",
+   "rect": [
+    20,
+    -50,
+    50,
+    -20
+   ],
+   "mat": "grass"
+  },
+  {
+   "name": "library_floor",
+   "rect": [
+    26,
+    -14,
+    54,
+    14
+   ],
+   "mat": "pavement_dark"
+  },
+  {
+   "name": "gym_floor",
+   "rect": [
+    -54,
+    -54,
+    -30,
+    -30
+   ],
+   "mat": "pavement_dark"
+  },
+  {
+   "name": "boardwalk",
+   "rect": [
+    0,
+    30,
+    30,
+    44
+   ],
+   "mat": "wood"
+  }
+ ],
+ "zones": [
+  {
+   "name": "stairwell",
+   "rect": [
+    -2,
+    -41.4,
+    2,
+    -38.6
+   ]
+  },
+  {
+   "name": "river",
+   "rect": [
+    -58.0,
+    50.0,
+    58.0,
+    58.0
+   ]
+  },
+  {
+   "name": "quad",
+   "rect": [
+    -15,
+    -15,
+    15,
+    15
+   ]
+  },
+  {
+   "name": "library",
+   "rect": [
+    26,
+    -14,
+    54,
+    14
+   ]
+  },
+  {
+   "name": "lawn",
+   "rect": [
+    20,
+    -50,
+    50,
+    -20
+   ]
+  },
+  {
+   "name": "boardwalk",
+   "rect": [
+    0,
+    30,
+    30,
+    44
+   ]
+  },
+  {
+   "name": "boiler_room",
+   "rect": [
+    -53,
+    28,
+    -37,
+    50
+   ]
+  },
+  {
+   "name": "gym",
+   "rect": [
+    -54,
+    -54,
+    -30,
+    -30
+   ]
+  }
+ ],
+ "teleports": [
+  {
+   "name": "quad",
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "yaw": 90
+  },
+  {
+   "name": "library",
+   "x": 28.5,
+   "y": 0,
+   "z": 0,
+   "yaw": 90
+  },
+  {
+   "name": "lawn",
+   "x": 35,
+   "y": 0,
+   "z": -22,
+   "yaw": 180
+  },
+  {
+   "name": "boardwalk",
+   "x": 28,
+   "y": 0,
+   "z": 37,
+   "yaw": 270
+  },
+  {
+   "name": "boiler_room",
+   "x": -45,
+   "y": 0,
+   "z": 24,
+   "yaw": 0
+  },
+  {
+   "name": "bins",
+   "x": -8,
+   "y": 0,
+   "z": -8,
+   "yaw": 270
+  },
+  {
+   "name": "cashpoint",
+   "x": 6.5,
+   "y": 0,
+   "z": 8.5,
+   "yaw": 0
+  },
+  {
+   "name": "stairwell",
+   "x": -5,
+   "y": 0,
+   "z": -40,
+   "yaw": 90
+  },
+  {
+   "name": "statue",
+   "x": 6,
+   "y": 0,
+   "z": -6,
+   "yaw": 90
+  },
+  {
+   "name": "noticeboard",
+   "x": -6,
+   "y": 0,
+   "z": 6,
+   "yaw": 270
+  },
+  {
+   "name": "river",
+   "x": 10,
+   "y": 0,
+   "z": 47,
+   "yaw": 0
+  },
+  {
+   "name": "gym",
+   "x": -32,
+   "y": 0,
+   "z": -43,
+   "yaw": 270
+  }
+ ],
+ "coin": [
+  10.0,
+  -6.0
+ ],
+ "key": [
+  32.0,
+  16.0
+ ],
+ "billboard": [
+  -10.0,
+  10.0
+ ],
+ "vending_use": [
+  6.5,
+  10.5,
+  2.5
+ ],
+ "door_use": [
+  -45,
+  30.5,
+  3.0
+ ],
+ "player": {
+  "radius": 0.4,
+  "height": 1.8,
+  "walk": 4.0,
+  "sprint": 8.0,
+  "jump": 7.0,
+  "gravity": 20.0,
+  "turn": 45.0
+ },
+ "bugs": {
+  "1": "Hole in the boardwalk floor collider",
+  "2": "Invisible wall on the lawn",
+  "3": "Library has no colliders",
+  "4": "Stairwell corner traps the player",
+  "5": "Bins launch the player",
+  "6": "Pausing while sprinting locks input",
+  "7": "Cashpoint throws on second use",
+  "8": "Frame rate drop in the gym",
+  "9": "Missing shader on the noticeboard",
+  "10": "Boiler room door opens without the key",
+  "11": "Respawn point under the map",
+  "12": "Coin is not counted"
+ },
+ "bug_zones": {
+  "1": "boardwalk",
+  "3": "library",
+  "4": "stairwell",
+  "8": "gym",
+  "11": "quad"
+ }
+}
