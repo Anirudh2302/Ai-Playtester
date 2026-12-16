@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import time
 from collections import deque
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -22,7 +23,7 @@ from ..oracles.rules import Finding
 from ..oracles.rules3d import OracleSuite3D
 from . import prompts
 from .navigation import Coverage3D, FrontierExplorer, RandomPolicy3D
-from .probes import PROBES3D, default_spot, spots_for, untried3d
+from .probes import PLACEABLE, PROBES3D, default_spot, spots_for, untried3d
 
 # words that mean the model is reading the HUD rather than seeing a rendering bug (rule oracles own game logic)
 HUD_WORDS = ("hud", " ui ", "counter", "coins 0", "score", "coin count")
@@ -45,6 +46,8 @@ class Runtime3D:
     clips: dict[str, list[Image.Image]] = field(default_factory=dict)
     bug_times: dict[str, float] = field(default_factory=dict)
     levels_completed: int = 0
+    survey: dict[str, list[str]] = field(default_factory=dict)       # place -> probes the model thinks fit there
+    survey_log: list[dict] = field(default_factory=list)
     out_steps: int = 0
     t0: float = field(default_factory=time.time)
 
@@ -113,6 +116,39 @@ def mask_player(frame: Image.Image) -> Image.Image:
 
 def _summary(s: dict[str, Any]) -> str:
     return json.dumps({k: s.get(k) for k in STATE_KEYS if k in s})
+
+
+def survey_places(rt: Runtime3D) -> int:
+    """Before testing, visit every point of interest once and ask the vision model which probes fit there.
+
+    This replaces matching place names against keyword lists (which only knew the developed-on map's vocabulary).
+    Returns the number of steps used (one reset per place)."""
+    teleports = list(getattr(rt.env, "teleports", []))
+    if rt.llm is None or not teleports:
+        return 0
+    probe_help = "\n".join(f"- {p}: {PROBES3D[p]['why']}" for p in PLACEABLE)
+    steps = 0
+    for place in teleports:
+        if steps >= rt.cfg.max_steps // 10:          # never spend more than a tenth of the budget surveying
+            break
+        rt.reset(checkpoint=place)
+        steps += 1
+        if rt.obs.frame is None:
+            continue
+        try:
+            out = rt.llm.json_chat(prompts.SYSTEM, prompts.SURVEY.format(place=place, probe_help=probe_help),
+                                   [rt.obs.frame])
+        except Exception as err:
+            rt.survey_log.append({"place": place, "error": str(err)[:120]})
+            continue
+        fits = out.get("fits") if isinstance(out, dict) else None
+        fits = [f for f in fits if f in PLACEABLE][:3] if isinstance(fits, list) else []
+        rt.survey[place] = fits
+        rt.survey_log.append({"place": place, "sees": str(out.get("sees") or "")[:120] if isinstance(out, dict) else "",
+                              "fits": fits})
+        print(f"[survey] {place:<14} {fits}  {rt.survey_log[-1].get('sees', '')[:60]}", flush=True)
+    rt.reset()
+    return steps
 
 
 def build_graph(rt: Runtime3D):
@@ -192,7 +228,8 @@ def build_graph(rt: Runtime3D):
                     "decisions": st.get("decisions", 0) + 1}
         user = prompts.DECIDE.format(
             mission=cfg.mission, step=st.get("step", 0), max_steps=cfg.max_steps, state=_summary(s),
-            teleports=teleports, minimap=rt.coverage.minimap(float(s.get("x", 0)), float(s.get("z", 0))),
+            teleports=teleports, survey="; ".join(f"{t}: {', '.join(p) or '-'}" for t, p in rt.survey.items()) or "none",
+            minimap=rt.coverage.minimap(float(s.get("x", 0)), float(s.get("z", 0))),
             frontier=rt.coverage.frontier(float(s.get("x", 0)), float(s.get("z", 0))), stall=st.get("stall", 0),
             probes_todo=untried3d(st.get("probes_done", [])), recent=[e.get("subgoal") for e in st.get("log", [])[-4:]],
             reflections=st.get("reflections", [])[-2:], bugs=[b["title"] for b in rt.bugs.bugs.values()],
@@ -226,21 +263,22 @@ def build_graph(rt: Runtime3D):
         repeated = False
         if name == "probe" and tool.get("test") in PROBES3D:
             test = tool["test"]
-            spot = tool.get("at") if tool.get("at") in teleports else default_spot(test, teleports)
+            spot = tool.get("at") if tool.get("at") in teleports else default_spot(test, teleports, rt.survey)
             if f"{test}@{spot}" in probe_spots:
                 # The same probe in the same place teaches nothing new (a small model easily loops on one idea):
                 # try it somewhere else that fits, else the next untried probe, else explore.
                 repeated = True
-                others = [t for t in spots_for(test, teleports) if f"{test}@{t}" not in probe_spots]
+                others = [t for t in spots_for(test, teleports, rt.survey) if f"{test}@{t}" not in probe_spots]
                 todo = untried3d(probes_done)
                 # every probe has been tried: run one again where it fits but has not been run yet
-                elsewhere = [(p, t) for p in PROBES3D for t in spots_for(p, teleports) if f"{p}@{t}" not in probe_spots]
+                elsewhere = [(p, t) for p in PROBES3D for t in spots_for(p, teleports, rt.survey)
+                             if f"{p}@{t}" not in probe_spots]
                 used = {ps.split("@", 1)[1] for ps in probe_spots}
                 elsewhere.sort(key=lambda pt: pt[1] in used)   # places no probe has visited yet come first
                 if others:
                     spot = others[0]
                 elif todo:
-                    test, spot = todo[0], default_spot(todo[0], teleports)
+                    test, spot = todo[0], default_spot(todo[0], teleports, rt.survey)
                 elif elsewhere:
                     test, spot = elsewhere[0]
                 else:
@@ -347,9 +385,12 @@ def run_playtest3d(cfg: RunConfig, env: Any, llm: Any = None) -> dict[str, Any]:
     rt = Runtime3D(cfg=cfg, env=env, llm=llm, explorer=explorer)
     rt.reset()
     try:
-        final = build_graph(rt).invoke({"step": 0, "goals": [], "reflections": [], "log": []},
+        first = survey_places(rt) if cfg.use_llm else 0
+        final = build_graph(rt).invoke({"step": first, "goals": [], "reflections": [], "log": []},
                                        {"recursion_limit": cfg.max_steps * 4 + 50})
         summary = write_run(rt, final)
+        if rt.survey_log:
+            Path(summary["dir"], "survey.json").write_text(json.dumps(rt.survey_log, indent=1))
     finally:
         env.close()
     return summary

@@ -20,6 +20,8 @@ class ProbeLLM:
     def json_chat(self, system, user, images=None):
         if user.startswith("This is one view"):      # the look_around inspection: this stand-in sees nothing
             return {"bugs": []}
+        if user.startswith("Survey"):                # the survey: this stand-in recognises nothing
+            return {"fits": []}
         names = list(PROBES3D)
         self.i += 1
         if self.i <= len(names):
@@ -87,3 +89,29 @@ def test_visual_claims_must_survive_masking_the_player_and_are_filed_once(tmp_pa
     summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg), llm=SeesThingsLLM(real))
     visual = [b for b in json.loads(Path(summary["dir"], "bugs.json").read_text()) if b["kind"] == "visual"]
     assert len(visual) == (1 if real else 0)   # the player was the 'bug', or one report with later sightings attached
+
+
+class SurveyLLM(ProbeLLM):
+    """ProbeLLM that, in the survey, names the probes that fit each map-2 place (as a seeing model would)."""
+
+    FITS = {"depot": ["door_without_key"], "kiosk": ["double_interact"], "pallets": ["push_props"],
+            "loading_bay": ["squeeze_corners"], "fountain": ["collect_and_check"], "harbor": ["die_and_respawn"]}
+
+    def json_chat(self, system, user, images=None):
+        if user.startswith("Survey"):
+            place = user.split('"')[1]
+            return {"sees": place, "fits": self.FITS.get(place, [])}
+        return super().json_chat(system, user, images)
+
+
+@pytest.mark.parametrize("surveyed", [False, True])
+def test_survey_places_probes_on_a_map_whose_names_it_has_never_seen(tmp_path, surveyed):
+    from playtester.eval.ground_truth3d import seeded_3d
+
+    seeded = seeded_3d(2)
+    cfg = RunConfig(bug_seed=list(seeded), max_steps=450, use_llm=True, out_dir=str(tmp_path), level=2)
+    summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg), llm=SurveyLLM() if surveyed else ProbeLLM())
+    bugs = json.loads(Path(summary["dir"], "bugs.json").read_text())
+    found = {i for i in seeded if any(seeded[i][1](b) for b in bugs)}
+    placed = {5, 7, 10, 12}            # bugs only a probe run at the right place can find
+    assert (placed <= found) if surveyed else not (placed & found), found

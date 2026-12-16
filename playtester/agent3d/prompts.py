@@ -12,6 +12,7 @@ MISSION = ("Test every area of the map: buildings, open ground, tight corners, p
 DECIDE = """Mission: {mission}
 Step {step} of {max_steps}. Debug state: {state}
 Points of interest you can teleport to: {teleports}
+What your survey saw at each, and the probes that fit there: {survey}
 Map of visited ground around you (2 m cells, north up; @ you, + visited, # could not reach, . unknown):
 {minimap}
 Least explored direction: {frontier}. Decisions in a row with no new ground or bugs: {stall}
@@ -41,3 +42,10 @@ half, stretched or spiky geometry, a hole in a wall or floor you can see through
 Ignore the HUD text and counters. Most views of a working game have no rendering bug: say so when you see none.
 Reply with JSON: {{"bugs": [{{"what": "short description", "category": "missing_texture|floating_object|broken_mesh|hole|flicker", "confidence": 0.0-1.0}}]}}"""
 
+
+SURVEY = """Survey before testing. You are standing at the point of interest "{place}" in a 3D game; the screenshot shows
+what is in front of you (the figure in the middle is the player).
+Which of these QA probes would test something that is here, in view or suggested by the place's name?
+{probe_help}
+Reply with JSON: {{"sees": "a few words on what is in front of you", "fits": ["<probe name>", ...]}}
+List at most 3 probes, best first, or [] if none fits."""

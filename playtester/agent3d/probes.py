@@ -53,20 +53,26 @@ def untried3d(done: list[str]) -> list[str]:
     return [p for p in PROBES3D if p not in done]
 
 
-def default_spot(probe: str, teleports: list[str]) -> str | None:
-    """A sensible place to run a probe when the model did not name one: a teleport whose name fits."""
-    for word in PROBES3D[probe]["near"]:
-        for t in teleports:
-            if word in t.lower():
-                return t
-    return None
+# Probes worth placing: the model is asked, per place, which of these fit (look_around runs everywhere and
+# pause_while_moving anywhere, so they are not asked about).
+PLACEABLE = [p for p, v in PROBES3D.items() if v["near"]]
 
 
-def spots_for(probe: str, teleports: list[str]) -> list[str]:
-    """Every teleport whose name fits the probe, best match first."""
+def spots_for(probe: str, teleports: list[str], survey: dict[str, list[str]] | None = None) -> list[str]:
+    """Every teleport that fits the probe, best first: places where the model's own survey saw something the probe
+    tests, then places whose name contains one of the probe's generic keywords.
+
+    v6 used the keywords alone, and on the held-out map 2 (place names it had never seen: "depot", "kiosk",
+    "pallets") most probes found no place and ran from the spawn. The survey moves that judgement to the model."""
     if PROBES3D[probe].get("everywhere"):
         return list(teleports)
-    out: list[str] = []
+    out = [t for t in teleports if probe in (survey or {}).get(t, [])]
     for word in PROBES3D[probe]["near"]:
         out += [t for t in teleports if word in t.lower() and t not in out]
     return out
+
+
+def default_spot(probe: str, teleports: list[str], survey: dict[str, list[str]] | None = None) -> str | None:
+    """A sensible place to run a probe when the model did not name one."""
+    spots = spots_for(probe, teleports, survey)
+    return spots[0] if spots and not PROBES3D[probe].get("everywhere") else None
