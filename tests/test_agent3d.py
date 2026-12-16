@@ -115,3 +115,22 @@ def test_survey_places_probes_on_a_map_whose_names_it_has_never_seen(tmp_path, s
     found = {i for i in seeded if any(seeded[i][1](b) for b in bugs)}
     placed = {5, 7, 10, 12}            # bugs only a probe run at the right place can find
     assert (placed <= found) if surveyed else not (placed & found), found
+
+
+class ExploringLLM:
+    """What qwen3-vl:4b did in the v7.1 round: "explore" at nearly every decision."""
+
+    def json_chat(self, system, user, images=None):
+        if user.startswith("This is one view"):
+            return {"bugs": []}
+        if user.startswith("Survey"):
+            return {"fits": []}
+        return {"tool": {"name": "explore", "steps": 20}}
+
+
+def test_a_model_that_only_explores_still_runs_every_probe(tmp_path):
+    cfg = RunConfig(bug_seed=list(SEEDED_3D), max_steps=450, use_llm=True, out_dir=str(tmp_path))
+    summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg), llm=ExploringLLM())
+    bugs = json.loads(Path(summary["dir"], "bugs.json").read_text())
+    found = {i for i in SEEDED_3D if any(SEEDED_3D[i][1](b) for b in bugs)}
+    assert len(found) >= 8, found

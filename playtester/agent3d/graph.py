@@ -28,6 +28,9 @@ from .probes import PLACEABLE, PROBES3D, default_spot, spots_for, untried3d
 # words that mean the model is reading the HUD rather than seeing a rendering bug (rule oracles own game logic)
 HUD_WORDS = ("hud", " ui ", "counter", "coins 0", "score", "coin count")
 
+# words that describe the grey player mask, not the game
+MASK_WORDS = ("grey", "gray", "placeholder", "mask")
+
 STATE_KEYS = ["x", "y", "z", "yaw", "grounded", "zone", "fps", "deaths", "coins", "has_key", "paused", "inside_geometry"]
 
 
@@ -153,8 +156,10 @@ def inspect_view(rt: Runtime3D, view: int) -> list[dict]:
                                      [mask_player(rt.obs.frame)])
         except Exception:
             again = {}
+        # a claim about the grey mask itself ("a large grey placeholder object") does not count
         still = [x for x in (again.get("bugs") or []) if isinstance(x, dict) and isinstance(again, dict)
                  and str(x.get("category") or "").replace("_", " ") == category
+                 and not any(w_ in str(x.get("what") or "").lower() for w_ in MASK_WORDS)
                  and isinstance(x.get("confidence"), (int, float)) and x["confidence"] >= 0.6]
         answers.append({"view": view, "masked_recheck": again, "kept": bool(still)})
         if not still:
@@ -186,10 +191,10 @@ def survey_places(rt: Runtime3D) -> int:
         if rt.obs.frame is None:
             continue
         try:
-            # The player is masked out: unmasked, the 4B model called the player capsule "a blue pill-shaped
-            # collectible" and listed collect_and_check almost everywhere.
+            # Not masked: teleports face the thing worth testing, and the player mask hid it (v7.1 surveys saw
+            # "a grey block" where the crate and the vending machine were). The prompt names the player instead.
             out = rt.llm.json_chat(prompts.SYSTEM, prompts.SURVEY.format(place=place, probe_help=probe_help),
-                                   [mask_player(rt.obs.frame)])
+                                   [rt.obs.frame])
         except Exception as err:
             rt.survey_log.append({"place": place, "error": str(err)[:120]})
             continue
@@ -274,6 +279,20 @@ def build_graph(rt: Runtime3D):
         inspected: list = []
         name = tool.get("name")
         repeated = False
+        if cfg.use_llm and (name == "explore" or (not tool and not plan.get("plan"))):
+            # Test plan first: a small model can choose "explore" over and over (v7.1: 0 probes in some runs), so
+            # while a probe has never run, explore means "run the next untried probe"; afterwards the model may
+            # explore every other decision, and the decisions between revisit probe/place pairs not tried yet.
+            todo = untried3d(probes_done)
+            last = (st.get("log") or [{}])[-1]
+            pairs = [(p, t) for p in PROBES3D for t in spots_for(p, teleports, rt.survey)
+                     if f"{p}@{t}" not in probe_spots and not PROBES3D[p].get("everywhere")]
+            if todo:
+                tool, name, repeated = {"name": "probe", "test": todo[0]}, "probe", True
+            elif last.get("tool") == "explore" and pairs:
+                used = {ps.split("@", 1)[1] for ps in probe_spots}
+                pairs.sort(key=lambda pt: pt[1] in used)   # places no probe has visited yet come first
+                tool, name, repeated = {"name": "probe", "test": pairs[0][0], "at": pairs[0][1]}, "probe", True
         if name == "probe" and tool.get("test") in PROBES3D:
             test = tool["test"]
             spot = tool.get("at") if tool.get("at") in teleports else default_spot(test, teleports, rt.survey)

@@ -67,16 +67,18 @@ PLACEABLE = [p for p, v in PROBES3D.items() if v["near"]]
 
 
 def spots_for(probe: str, teleports: list[str], survey: dict[str, list[str]] | None = None) -> list[str]:
-    """Every teleport that fits the probe, best first: places where the model's own survey saw something the probe
-    tests, then places whose name contains one of the probe's generic keywords.
+    """Every teleport that fits the probe, best first: places whose name contains one of the probe's generic
+    keywords, then places where the model's own survey saw something the probe tests.
 
     v6 used the keywords alone, and on the held-out map 2 (place names it had never seen: "depot", "kiosk",
     "pallets") most probes found no place and ran from the spawn. The survey moves that judgement to the model."""
     if PROBES3D[probe].get("everywhere"):
         return list(teleports)
-    out = [t for t in teleports if probe in (survey or {}).get(t, [])]
-    for word in PROBES3D[probe]["near"]:
+    out: list[str] = []
+    for word in PROBES3D[probe]["near"]:        # a place literally named for it ("corner", "door") is the surest
         out += [t for t in teleports if word in t.lower() and t not in out]
+    fits = {t: f for t, f in (survey or {}).items() if probe in f and t in teleports and t not in out}
+    out += sorted(fits, key=lambda t: fits[t].index(probe))   # the model's best fits first
     return out
 
 

@@ -44,7 +44,7 @@ Reply with JSON: {{"bugs": [{{"what": "short description", "category": "missing_
 
 
 SURVEY = """Survey before testing. You are standing at the point of interest "{place}" in a 3D game; the screenshot shows
-what is in front of you. The grey block in the middle hides the player: ignore it, it is not an object in the game.
+what is in front of you. The blue capsule in the middle is the player character: it is never a pickup or a prop.
 Which of these QA probes fit here? Each one is listed with what you would see where it fits; the place's name
 can also hint at what is here.
 {probe_help}
