@@ -118,6 +118,56 @@ def _summary(s: dict[str, Any]) -> str:
     return json.dumps({k: s.get(k) for k in STATE_KEYS if k in s})
 
 
+def inspect_view(rt: Runtime3D, view: int) -> list[dict]:
+    """Show the current view to the vision model for rendering bugs; file a claim only if it survives the
+    counterfactual check (the same claim with the player's screen area greyed out). Returns the raw answers."""
+    answers: list[dict] = []
+    s = rt.obs.state
+    zone = s.get("zone", "main")
+    try:
+        out = rt.llm.json_chat(prompts.SYSTEM, prompts.INSPECT.format(view=view, zone=zone), [rt.obs.frame])
+    except Exception as err:
+        answers.append({"view": view, "error": str(err)[:120]})
+        return answers
+    answers.append({"view": view, "answer": out})
+    for b in (out.get("bugs") or [])[:2] if isinstance(out, dict) else []:
+        if not isinstance(b, dict):
+            continue
+        what = str(b.get("what") or "")
+        conf = b.get("confidence", 0)
+        conf = float(conf) if isinstance(conf, (int, float)) else 0.0
+        if conf < 0.6 or len(what) < 8 or any(w_ in f" {what.lower()} " for w_ in HUD_WORDS):
+            continue
+        category = str(b.get("category") or "visual").replace("_", " ")
+        same = [x for x in rt.bugs.bugs.values() if x["kind"] == "visual"
+                and (x["zone"] == zone or x["title"].startswith(category + ":"))]
+        if same:   # most likely the same object seen again (e.g. the billboard from the next street)
+            same[0].setdefault("evidence", {}).setdefault("also_seen", []).append(
+                {"zone": zone, "step": rt.obs.step, "what": what[:80]})
+            break
+        # Counterfactual check: blank out where the player stands and ask again. A claim that disappears
+        # was about the player (the 4B model called the player "a blue object floating in air" and then
+        # confirmed it when simply asked to look again).
+        try:
+            again = rt.llm.json_chat(prompts.SYSTEM, prompts.INSPECT.format(view=view, zone=zone),
+                                     [mask_player(rt.obs.frame)])
+        except Exception:
+            again = {}
+        still = [x for x in (again.get("bugs") or []) if isinstance(x, dict) and isinstance(again, dict)
+                 and str(x.get("category") or "").replace("_", " ") == category
+                 and isinstance(x.get("confidence"), (int, float)) and x["confidence"] >= 0.6]
+        answers.append({"view": view, "masked_recheck": again, "kept": bool(still)})
+        if not still:
+            continue
+        title = f"{category}: {what}"[:100]
+        f = Finding("visual", title, rt.obs.step, (float(s.get("x", 0)), float(s.get("z", 0))), zone,
+                    {"view": view, "confidence": conf, "survives_player_mask": True}, source="llm")
+        if rt.bugs.add(f, rt.replay):
+            rt.clips[f.signature] = list(rt.frames)
+            rt.bug_times[f.signature] = time.time() - rt.t0
+    return answers
+
+
 def survey_places(rt: Runtime3D) -> int:
     """Before testing, visit every point of interest once and ask the vision model which probes fit there.
 
@@ -126,7 +176,7 @@ def survey_places(rt: Runtime3D) -> int:
     teleports = list(getattr(rt.env, "teleports", []))
     if rt.llm is None or not teleports:
         return 0
-    probe_help = "\n".join(f"- {p}: {PROBES3D[p]['why']}" for p in PLACEABLE)
+    probe_help = "\n".join(f"- {p}: fits where you see {PROBES3D[p]['looks_like']}" for p in PLACEABLE)
     steps = 0
     for place in teleports:
         if steps >= rt.cfg.max_steps // 10:          # never spend more than a tenth of the budget surveying
@@ -136,8 +186,10 @@ def survey_places(rt: Runtime3D) -> int:
         if rt.obs.frame is None:
             continue
         try:
+            # The player is masked out: unmasked, the 4B model called the player capsule "a blue pill-shaped
+            # collectible" and listed collect_and_check almost everywhere.
             out = rt.llm.json_chat(prompts.SYSTEM, prompts.SURVEY.format(place=place, probe_help=probe_help),
-                                   [rt.obs.frame])
+                                   [mask_player(rt.obs.frame)])
         except Exception as err:
             rt.survey_log.append({"place": place, "error": str(err)[:120]})
             continue
@@ -146,6 +198,9 @@ def survey_places(rt: Runtime3D) -> int:
         rt.survey[place] = fits
         rt.survey_log.append({"place": place, "sees": str(out.get("sees") or "")[:120] if isinstance(out, dict) else "",
                               "fits": fits})
+        # While here, check the same view for rendering bugs (v7 runs saw "a pink-and-black checkered billboard"
+        # in the survey but, spending their steps on other probes, never ran look_around near it).
+        rt.survey_log[-1]["inspected"] = inspect_view(rt, 1)
         print(f"[survey] {place:<14} {fits}  {rt.survey_log[-1].get('sees', '')[:60]}", flush=True)
     rt.reset()
     return steps
@@ -176,49 +231,7 @@ def build_graph(rt: Runtime3D):
                 steps = run_actions(["turn_right", "turn_right"], steps)
             if rt.obs.frame is None or rt.llm is None:
                 continue
-            s = rt.obs.state
-            zone = s.get("zone", "main")
-            try:
-                out = rt.llm.json_chat(prompts.SYSTEM, prompts.INSPECT.format(view=i + 1, zone=zone), [rt.obs.frame])
-            except Exception as err:
-                answers.append({"view": i + 1, "error": str(err)[:120]})
-                continue
-            answers.append({"view": i + 1, "answer": out})
-            for b in (out.get("bugs") or [])[:2] if isinstance(out, dict) else []:
-                if not isinstance(b, dict):
-                    continue
-                what = str(b.get("what") or "")
-                conf = b.get("confidence", 0)
-                conf = float(conf) if isinstance(conf, (int, float)) else 0.0
-                if conf < 0.6 or len(what) < 8 or any(w_ in f" {what.lower()} " for w_ in HUD_WORDS):
-                    continue
-                category = str(b.get("category") or "visual").replace("_", " ")
-                same = [x for x in rt.bugs.bugs.values() if x["kind"] == "visual"
-                        and (x["zone"] == zone or x["title"].startswith(category + ":"))]
-                if same:   # most likely the same object seen again (e.g. the billboard from the next street)
-                    same[0].setdefault("evidence", {}).setdefault("also_seen", []).append(
-                        {"zone": zone, "step": rt.obs.step, "what": what[:80]})
-                    break
-                # Counterfactual check: blank out where the player stands and ask again. A claim that disappears
-                # was about the player (the 4B model called the player "a blue object floating in air" and then
-                # confirmed it when simply asked to look again).
-                try:
-                    again = rt.llm.json_chat(prompts.SYSTEM, prompts.INSPECT.format(view=i + 1, zone=zone),
-                                             [mask_player(rt.obs.frame)])
-                except Exception:
-                    again = {}
-                still = [x for x in (again.get("bugs") or []) if isinstance(x, dict) and isinstance(again, dict)
-                         and str(x.get("category") or "").replace("_", " ") == category
-                         and isinstance(x.get("confidence"), (int, float)) and x["confidence"] >= 0.6]
-                answers.append({"view": i + 1, "masked_recheck": again, "kept": bool(still)})
-                if not still:
-                    continue
-                title = f"{category}: {what}"[:100]
-                f = Finding("visual", title, rt.obs.step, (float(s.get("x", 0)), float(s.get("z", 0))), zone,
-                            {"view": i + 1, "confidence": conf, "survives_player_mask": True}, source="llm")
-                if rt.bugs.add(f, rt.replay):
-                    rt.clips[f.signature] = list(rt.frames)
-                    rt.bug_times[f.signature] = time.time() - rt.t0
+            answers += inspect_view(rt, i + 1)
         return did, steps, answers
 
     def decide(st: AgentState) -> AgentState:
@@ -264,6 +277,12 @@ def build_graph(rt: Runtime3D):
         if name == "probe" and tool.get("test") in PROBES3D:
             test = tool["test"]
             spot = tool.get("at") if tool.get("at") in teleports else default_spot(test, teleports, rt.survey)
+            todo = untried3d(probes_done)
+            if test in probes_done and todo:
+                # Breadth first: every probe once before any probe runs again. With the survey a probe can fit
+                # many places, and v7 spent most of a run on collect_and_check at place after place.
+                repeated = True
+                test, spot = todo[0], default_spot(todo[0], teleports, rt.survey)
             if f"{test}@{spot}" in probe_spots:
                 # The same probe in the same place teaches nothing new (a small model easily loops on one idea):
                 # try it somewhere else that fits, else the next untried probe, else explore.

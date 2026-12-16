@@ -44,8 +44,9 @@ Reply with JSON: {{"bugs": [{{"what": "short description", "category": "missing_
 
 
 SURVEY = """Survey before testing. You are standing at the point of interest "{place}" in a 3D game; the screenshot shows
-what is in front of you (the figure in the middle is the player).
-Which of these QA probes would test something that is here, in view or suggested by the place's name?
+what is in front of you. The grey block in the middle hides the player: ignore it, it is not an object in the game.
+Which of these QA probes fit here? Each one is listed with what you would see where it fits; the place's name
+can also hint at what is here.
 {probe_help}
 Reply with JSON: {{"sees": "a few words on what is in front of you", "fits": ["<probe name>", ...]}}
 List at most 3 probes, best first, or [] if none fits."""
