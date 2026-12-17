@@ -35,3 +35,14 @@ unity3d/Assets/City/Resources/CityMaterials*
 
 # demo recordings and renders (large; made by scripts/record_demo.py and make_demo_video.py)
 demo/
+
+# Unity editor leftovers (2D project)
+unity/.vs/
+unity/Data/
+unity/Assets/_Recovery*
+unity/Assets/ML-Agents*
+unity/Assets/Resources/BillingMode.json*
+unity/Assets/Resources.meta
+# local scratch
+backup/
+bench_runs.tgz
