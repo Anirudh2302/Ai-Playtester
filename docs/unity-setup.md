@@ -5,13 +5,13 @@ there is no scene to build by hand.
 
 ## 1. Open the project
 1. Unity Hub > **Add** > **Add project from disk** > select the repo's `unity` folder.
-2. Pick your Unity 6 version when asked. First import takes a few minutes; Unity creates
-   `ProjectSettings/` and downloads ML-Agents 4.2.0 from `Packages/manifest.json`.
+2. Open it with Unity 6.7 (6000.7.0f1), the version in `ProjectSettings/ProjectVersion.txt`. First import takes a
+   few minutes while Unity downloads ML-Agents 4.2.0 and the other packages in `Packages/manifest.json`.
 3. If the console shows errors about ML-Agents, open **Window > Package Manager**, press **+ >
    Install package by name** and enter `com.unity.ml-agents`.
 
 ## 2. Play it yourself
-1. **File > New Scene** (any template), save it as `Assets/Scenes/Main.unity`.
+1. Open `Assets/Scenes/Main.unity` (it is in the repo; the level itself is built from code).
 2. Press **Play**. Controls: A/D or arrows to move, Space to jump, E to interact, Esc or P to pause.
 3. Set the Game view aspect to about **3:1** (e.g. 1320x440) so the whole level fits.
 4. Seeded bugs are enabled in builds with the `-bugs 1,5` command-line argument, or by the playtester at runtime.

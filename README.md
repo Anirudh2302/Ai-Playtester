@@ -1,162 +1,297 @@
 # AI Playtester
 
-An autonomous QA agent that **plays a Unity game build on its own, finds bugs, records a clip of
-each one, verifies it by replaying the inputs, and files a bug report**. It runs on a local vision
-LLM (no paid API key), uses an ML-Agents reinforcement-learning explorer as a tool, and publishes
-every run to a public dashboard.
+[![ci](https://github.com/Anirudh2302/Ai-Playtester/actions/workflows/ci.yml/badge.svg)](https://github.com/Anirudh2302/Ai-Playtester/actions/workflows/ci.yml)
+![Python 3.10](https://img.shields.io/badge/python-3.10-blue)
+![Unity 6.7](https://img.shields.io/badge/Unity-6.7-black)
+![Licence MIT](https://img.shields.io/badge/licence-MIT-green)
 
-**Live links**
+An autonomous QA agent that **plays a game build on its own, finds bugs, records a clip of each one, checks it by
+replaying the inputs, and writes a bug report**. The decision maker is a small vision-language model
+(Qwen3-VL 4B) that runs **locally** on a laptop GPU through Ollama, so there is no paid API key and no unreleased
+build ever leaves the machine.
 
-- Play the demo game in your browser: https://glitch-garden-playtester.vercel.app
-- Dashboard with real agent runs, clips and the benchmark: https://ai-playtester-kcfrgs2xwgfujxwwgbqsez.streamlit.app/
+It is tested on two original Unity games with 12 seeded bugs each: a 2D platformer and a 3D town with three maps.
+**Frozen before the map existed, the agent found 83% of the seeded bugs on an unseen 3D map with zero false
+reports**, against 8% for random play and 14% for a coverage explorer.
 
-> Status: the agent runs end to end on the Unity build (Windows, local Qwen3-VL 4B on Ollama,
-> ML-Agents PPO explorer trained for 2M steps). The web demo is the playable game only; the agent
-> itself runs locally, so unreleased builds never leave the machine.
+| | |
+| --- | --- |
+| **Play the 2D test game** | https://glitch-garden-playtester.vercel.app |
+| **Dashboard** (real runs, clips, agent decisions, benchmarks) | https://ai-playtester-kcfrgs2xwgfujxwwgbqsez.streamlit.app/ |
+| **Project report** (design, evaluation, ethics) | [docs/report](docs/report/README.md) |
+| **Full evaluation** (every table, per-run CSVs) | [docs/evaluation](docs/evaluation/README.md) |
+| **Engine protocol spec** | [docs/sdk/protocol.md](docs/sdk/protocol.md) |
+
+## Contents
+
+1. [Results at a glance](#results-at-a-glance)
+2. [How it works](#how-it-works)
+3. [Tools and technologies](#tools-and-technologies)
+4. [Repository layout](#repository-layout)
+5. [Getting started](#getting-started)
+6. [The test games and seeded bugs](#the-test-games-and-seeded-bugs)
+7. [Evaluation](#evaluation)
+8. [Project history](#project-history)
+9. [Ethics](#ethics)
+10. [Licence and credits](#licence-and-credits)
+
+## Results at a glance
+
+Recall = share of the 12 seeded bugs found per run (mean of 3 runs). "Held out" = a map or level built after the
+agent's code was frozen, with a new layout and new place names. Precision was 1.00 on every held-out test.
+
+| Test | Random | Coverage explorer | RL explorer | **LLM agent** |
+| --- | --- | --- | --- | --- |
+| 2D level 1 (tuned on) | 0.08 | 0.22 | 0.22 | **0.58** |
+| 2D level 2 (held out) | 0.08 | 0.28 | 0.19 | **0.67** |
+| 3D map 1 (tuned on, agent v6) | 0.08 | 0.11 | – | **1.00** |
+| 3D map 2 (held out, agent v6) | 0.08 | 0.08 | – | **0.28** |
+| 3D map 3 (held out, agent v7.2) | 0.08 | 0.14 | – | **0.83** |
+
+![Held-out recall against the baselines](docs/report/heldout_recall.png)
+
+The drop to 0.28 on the first held-out 3D map showed that hand-written place names had been choosing where each test
+ran. Agent v7.2 fixes that by asking the vision model which tests fit each place, and it held 0.83 on a third map
+built after it was frozen. No clean run (a build with every bug switched off) of v6 or v7.2 filed a single report
+(15 clean runs across the three maps).
 
 ## How it works
 
-### System
+![System architecture](docs/report/architecture.png)
 
 ```mermaid
 flowchart LR
-  subgraph PC["Developer PC (everything runs locally)"]
-    direction LR
-    Build["Unity build<br/>Glitch Garden<br/>12 seeded bugs behind flags"]
-    Bridge["ML-Agents bridge<br/>camera frame, vector obs,<br/>JSON debug state (side channel)"]
-    Agent["LangGraph agent<br/>decide / act / assess / reflect"]
-    LLM["Qwen3-VL 4B<br/>on Ollama"]
-    RL["RL explorer<br/>PPO + curiosity (ONNX)"]
-    Probes["QA probes<br/>pause mid-air, double pickup,<br/>door from the wrong side ..."]
-    Oracles["Rule oracles<br/>crash, OOB, clipping, stuck,<br/>softlock, FPS, logic"]
-    Report["Reporter<br/>dedupe, clips, report.md,<br/>bugs.json, GitHub issues"]
-    Build <--> Bridge <--> Agent
-    Agent -- screenshot + state --> LLM
-    LLM -- plan or tool call --> Agent
-    Agent -- tool --> RL
-    Agent -- tool --> Probes
-    Agent -- every step --> Oracles
-    Oracles --> Report
-  end
-  Report -- sample runs + benchmark CSV --> Repo["GitHub repo"]
-  Repo --> Dash["Streamlit dashboard<br/>(public, read-only)"]
-  Repo --> Web["Vercel: playable<br/>WebGL demo"]
-```
-
-### Agent loop
-
-```mermaid
-flowchart LR
-  D["decide<br/>LLM reads screenshot, minimap,<br/>frontier, untried probes"] --> A["act<br/>move, RL explorer,<br/>probe, reset"]
-  A --> S["assess<br/>oracles + coverage<br/>+ progress check"]
+  D["decide<br/>VLM reads the frame, state,<br/>frontier, untried probes"] --> A["act<br/>move, explore, probe,<br/>look around, reset"]
+  A --> S["assess<br/>oracles every step,<br/>coverage, bug memory"]
   S -- progress --> D
-  S -- "stalled 4 decisions" --> R["reflect<br/>write a lesson,<br/>run next untried probe"] --> A
-  S -- "budget spent" --> E["report"]
+  S -- "4 stalled decisions" --> R["reflect<br/>write a lesson,<br/>run the next untried probe"] --> A
+  S -- "budget spent" --> E["report<br/>replay, clips, bugs.json"]
 ```
 
-Every environment step runs the rule oracles, updates the coverage map and keeps a rolling clip
-buffer, so a finding comes with a GIF and the input sequence that led to it. At report time each
-rule finding is replayed on the game from its start point and marked confirmed only if the same
-oracle fires again; only confirmed bugs are filed as GitHub issues.
+1. **Decide.** The VLM sees the frame and a short state summary and answers in JSON: move, explore, run a named QA
+   probe at a named place, look around, or reset.
+2. **Act.** Tools turn the choice into game steps: 10 QA probes (pause while moving, walk into walls, squeeze into
+   corners, push props, interact twice, try a door without its key, die and respawn, collect and check the counter,
+   sweep open ground, look around), an RL explorer (2D) or a frontier explorer (3D).
+3. **Assess.** Rule oracles run on every step: crash or exception, out of bounds, clipping, invisible collider,
+   physics launch, stuck, softlock, death loop, frame-rate drop, and logic (uncounted coin, door without key).
+4. **Check vision claims counterfactually.** A visual bug (such as a missing texture) is kept only if the model still
+   reports it after the player is greyed out of the frame. Asking the model to "look again" did not work.
+5. **Survey first (v7.2).** Before testing, the agent visits every point of interest once and asks the model which
+   probes fit there. Every probe runs once before any repeats.
+6. **Report.** Each rule finding is replayed from its start point and marked confirmed only if the same oracle fires
+   again. Each report has a GIF clip, the input log, and a Markdown and JSON write-up; confirmed bugs can be filed as
+   GitHub issues.
 
-| Part | What it does |
-| --- | --- |
-| `unity/` | "Glitch Garden", an original 2D platformer in Unity 6 with **12 seeded bugs** behind flags, plus the ML-Agents bridge (camera frame, vector obs, JSON debug state over a side channel) |
-| `playtester/agent` | LangGraph agent: plan, act, assess, reflect. Memory = goal stack, coverage map, bug memory |
-| `playtester/llm` | One OpenAI-compatible client: **Ollama (Qwen3-VL) by default**, Groq, Gemini or Claude optional |
-| `playtester/oracles` | Cheap per-step detectors: crash, out of bounds, clipping, stuck, softlock, FPS drop, logic errors |
-| `playtester/reporting` | Replay verification, GIF clips, Markdown report, GitHub issues, Supabase upload |
-| `scripts/benchmark.py` | Recall and precision against the seeded bugs, per setup (random, explorer, RL, LLM) |
-| `dashboard/` | Streamlit dashboard: runs, bug board, clips, agent decisions, benchmark |
+The 2D game connects through Unity ML-Agents. The 3D game connects through this project's own **engine-agnostic
+protocol** (JSON lines over TCP, lockstep) and a drop-in **Unity SDK package**: a game implements one interface
+(`IPlaytesterGame`), makes one call (`PlaytesterHost.Attach`), and gets frame capture, measured FPS and exception
+reporting for free.
 
-## Quick start (no Unity, no GPU)
+## Tools and technologies
+
+| Area | Tool | Used for |
+| --- | --- | --- |
+| **Languages** | Python 3.10 | Agent, oracles, evaluation, dashboard, scripts |
+| | C# | Both Unity games and the Unity SDK |
+| **AI model** | [Qwen3-VL 4B instruct](https://ollama.com/library/qwen3-vl) | The vision-language model that decides, surveys and checks frames |
+| | [Ollama](https://ollama.com) | Runs the model locally on the GPU |
+| | OpenAI Python SDK | One OpenAI-compatible client; Groq, Gemini, Anthropic or OpenAI can be swapped in by config |
+| **Agent framework** | [LangGraph](https://github.com/langchain-ai/langgraph) | The decide, act, assess, reflect state machine |
+| | Pydantic | Config and data models |
+| **Reinforcement learning** | Unity ML-Agents 4.2 (Unity) and `mlagents` / `mlagents-envs` 1.1.0 (Python) | 2D game bridge and explorer training |
+| | PPO with curiosity | The 2D explorer policy (2M steps, about 38 minutes on the laptop GPU) |
+| | PyTorch 2.2.2 | Training backend for ML-Agents |
+| | ONNX and ONNX Runtime | Running the trained explorer (`models/explorer.onnx`) from Python and in Unity |
+| **Game engine** | Unity 6.7 (6000.7.0f1) | Glitch Garden (2D) and Glitch City (3D) |
+| | Universal Render Pipeline 17.7 | 3D rendering |
+| | Unity Input System | Player input in the 3D game |
+| | Unity WebGL | Browser build of the 2D game |
+| **Vision and images** | OpenCV, Pillow, NumPy | Frame handling, player mask, GIF clips, minimap |
+| **Art** | [Poly Haven](https://polyhaven.com) (CC0) | Textures and sky for the 3D town, fetched by `scripts/fetch_city_assets.py` |
+| **Reporting** | Markdown and JSON reports, GIF clips | Evidence for every finding |
+| | GitHub Issues API | Optional: file confirmed bugs as issues (`--file-issues`) |
+| | Supabase | Optional: upload runs (`--upload`, schema in `docs/supabase_schema.sql`) |
+| **Dashboard** | Streamlit, pandas | Runs, bug board, clips, decisions, benchmark charts |
+| | Streamlit Community Cloud | Public hosting of the dashboard |
+| **Web demo** | Vercel | Static hosting of the WebGL build in `web/`, deployed on every push to `main` |
+| **Testing and CI** | pytest (56 tests) | Agent, oracles, protocol, replay and 3D agent tests on the mock games |
+| | GitHub Actions | Tests plus a no-LLM smoke playtest on every push |
+| | `scripts/check_game3d.py` | 31 conformance, determinism and seeded-bug checks for any 3D build |
+| **Video** | ffmpeg (or imageio-ffmpeg), Pillow | Editing the demo video from a recorded run |
+| **Dev environment** | Windows, Anaconda, PowerShell | Local setup (`scripts/setup_windows.ps1`) and training (`scripts/train_explorer.ps1`) |
+| | NVIDIA RTX 4070 Laptop GPU (8 GB) | Model inference and RL training |
+
+## Repository layout
+
+```
+playtester/            Python package (the agent)
+  agent/               2D agent: LangGraph graph, prompts, QA probes, explorers, memory
+  agent3d/             3D agent: graph, survey, probes, prompts, navigation
+  env/                 Game connections: Unity (ML-Agents), protocol (3D), mock 2D and 3D games
+  oracles/             Rule oracles (rules.py for 2D, rules3d.py for 3D)
+  llm/                 OpenAI-compatible client (Ollama by default)
+  reporting/           Replay check, clips, reports, GitHub issues, Supabase upload
+  eval/                Seeded-bug ground truth and 3D bug scripts
+  sdk/                 Python side of the playtester protocol
+  cli.py               The `playtest` command
+sdk/unity/             Unity SDK package (com.aiplaytester.sdk)
+unity/                 Glitch Garden, the 2D Unity project
+unity3d/               Glitch City, the 3D Unity project (3 map layouts in Assets/City/Resources)
+models/                Trained RL explorer (explorer.onnx)
+config/                ML-Agents training config (PPO + curiosity)
+scripts/               Benchmarks, conformance check, asset fetch, training, demo recording and editing
+dashboard/             Streamlit dashboard
+web/                   WebGL build of Glitch Garden (deployed to Vercel)
+sample_runs/           Saved agent runs shown on the dashboard
+docs/
+  report/              Project report with figures
+  evaluation/          Benchmark write-up, per-run CSVs, evidence clips
+  sdk/protocol.md      Protocol v1 specification
+  unity-setup.md       Unity setup for the 2D game
+tests/                 pytest suite
+```
+
+## Getting started
+
+### 1. Quick start, no Unity and no GPU
+
+Runs the agent's explorer and oracles on the built-in Python copy of the 2D level.
 
 ```bash
-python -m venv .venv && source .venv/bin/activate      # Windows: conda create -n playtester python=3.10
+python -m venv .venv && source .venv/bin/activate     # Windows: conda create -n playtester python=3.10
 pip install -e ".[dev]"
 pytest -q
-playtest --no-llm --bugs 1,2,3,4,5,6,8 --steps 1500     # explorer + oracles on the mock game
+playtest --no-llm --bugs 1,2,3,4,5,6,8 --steps 1500
+playtest --game3d mock --no-llm --steps 600            # the 3D mock town
 streamlit run dashboard/app.py
 ```
 
-With the local LLM (install [Ollama](https://ollama.com/download), then `ollama pull qwen3-vl:4b-instruct`):
+### 2. With the local model
+
+Install [Ollama](https://ollama.com/download), then:
 
 ```bash
-playtest --bugs 1,2,4,5,8 --steps 600
+ollama pull qwen3-vl:4b-instruct
+playtest --bugs 1,2,4,5,8 --steps 600                  # 2D mock level with the LLM agent
 ```
 
-Unity: see [docs/unity-setup.md](docs/unity-setup.md).
+Use the `-instruct` tag: the plain `qwen3-vl:4b` tag is the slower thinking variant. Copy `.env.example` to `.env`
+to change provider or model.
 
-## Seeded bugs
+### 3. The 2D Unity game (Glitch Garden)
 
-| # | Bug | Type |
+On Windows: `powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1` sets up Python 3.10.12 with
+ML-Agents. Open `unity/` in Unity 6.7, build with **Playtester > Build Windows (for the agent)**, then:
+
+```bash
+pip install -e ".[unity]"
+playtest --build Builds/Windows/GlitchGarden.exe --bugs 1,2,3,4,5 --steps 1000
+```
+
+Details: [docs/unity-setup.md](docs/unity-setup.md). Retrain the explorer with `scripts\train_explorer.ps1`.
+
+### 4. The 3D Unity game (Glitch City)
+
+```bash
+python scripts/fetch_city_assets.py                   # CC0 textures from Poly Haven (not stored in the repo)
+```
+
+Open `unity3d/` in Unity 6.7, run **Playtester 3D > Build Windows**, then check and test the build:
+
+```bash
+python scripts/check_game3d.py --game unity3d/Builds/Windows/GlitchCity.exe --level 3
+playtest --game3d unity3d/Builds/Windows/GlitchCity.exe --steps 600
+```
+
+### 5. Reproduce the benchmarks
+
+```bash
+# 2D, held-out level 2
+python scripts/benchmark.py --build Builds/Windows/GlitchGarden.exe --level 2 --setups random,explorer,rl,llm,llm-heuristic --runs 3
+# 3D, held-out map 3, then the clean build (every report is a false positive)
+python scripts/benchmark3d.py --game unity3d/Builds/Windows/GlitchCity.exe --level 3 --setups random,explorer,llm --runs 3 --steps 600
+python scripts/benchmark3d.py --game unity3d/Builds/Windows/GlitchCity.exe --level 3 --setups llm --runs 3 --steps 600 --clean
+```
+
+### 6. Add the SDK to your own Unity game
+
+Add `"com.aiplaytester.sdk": "file:<path>/sdk/unity/com.aiplaytester.sdk"` to `Packages/manifest.json`, implement
+`IPlaytesterGame`, and call `PlaytesterHost.Attach(yourGame)`. Start the build with `-playtester-port 7777`.
+See [the SDK readme](sdk/unity/com.aiplaytester.sdk/README.md) and [the protocol](docs/sdk/protocol.md).
+
+## The test games and seeded bugs
+
+Both games are original. Every bug sits behind a flag, so the same build runs with any set of bugs on, or none.
+Where possible the 3D bugs are real engine faults, not faked symptoms.
+
+| # | Glitch Garden (2D platformer) | Glitch City (3D town, 120 x 120 m, 3 maps) |
 | --- | --- | --- |
-| 1 | Gap in a wall collider | Clipping |
-| 2 | No kill plane under a pit | Out of bounds |
-| 3 | Notch traps the player | Stuck |
-| 4 | Pause mid-jump locks input | Softlock |
-| 5 | Picking up the key twice throws | Crash |
-| 6 | One coin does not count | Logic |
-| 7 | Door opens without the key from one side | Logic |
-| 8 | Particle spam drops FPS | Performance |
-| 9 | Enemy has the missing-texture checkerboard | Visual |
-| 10 | Moving platform pushes the player into the ceiling | Clipping |
-| 11 | Respawn over the pit causes a death loop | Softlock |
-| 12 | Score label overlaps the timer at 3+ coins | Visual |
+| 1 | Gap in a wall collider | Floor slab with no collider (hole) |
+| 2 | No kill plane under a pit | Collider with nothing drawn (invisible wall) |
+| 3 | Notch traps the player | Building with no colliders |
+| 4 | Pause mid-jump locks input | Corner that holds the player |
+| 5 | Picking up the key twice throws | Crate that launches the player |
+| 6 | One coin does not count | Input locked after pausing mid-sprint |
+| 7 | Door opens without the key from one side | Real `NullReferenceException` in a vending machine |
+| 8 | Particle spam drops FPS | Busy loop that drops the frame rate |
+| 9 | Enemy has the missing-texture checkerboard | Missing-texture checker on a billboard |
+| 10 | Moving platform pushes the player into the ceiling | Door that opens without its key |
+| 11 | Respawn over the pit causes a death loop | Respawn point under the map |
+| 12 | Score label overlaps the timer at 3+ coins | Coin that is not counted |
+
+The 3D maps are JSON layouts that both Unity and the Python mock read: map 1 town centre (`city_layout.json`), map 2
+harbour (`city_layout2.json`), map 3 campus (`city_layout3.json`), chosen with `-level N` / `--level N`.
 
 ## Evaluation
 
-Unity build, 12 seeded bugs, 3 runs x 1000 steps per setup. Level 1 is the level the RL explorer was trained on and
-the prompts were tuned on; level 2 is held out (new layout, same bug types, never trained or tuned on). Full tables
-and analysis: [docs/evaluation](docs/evaluation/README.md).
+3 runs per setup, 1,000 steps (2D) or 600 steps (3D), on one RTX 4070 Laptop GPU. Every per-run row is in
+`docs/evaluation/*.csv`, and the dashboard shows them all.
 
-| Setup | Recall, level 1 | Recall, level 2 (held out) | Precision (both) |
-| --- | --- | --- | --- |
-| random | 0.08 | 0.08 | 1.00 |
-| scripted explorer | 0.22 | 0.28 | 1.00 |
-| RL explorer (PPO + curiosity) | 0.22 | 0.19 | 1.00 |
-| **LLM agent (Qwen3-VL + RL tool + QA probes)** | **0.58** | **0.67** | 0.90 / 1.00 |
-| LLM agent, heuristic movement (ablation) | 0.61 | 0.64 | 1.00 |
+![3D recall by agent version](docs/report/recall_by_round.png)
 
-The LLM agent finds about three times as many bugs as RL exploration alone, and holds up on the level it never saw,
-because most seeded bugs need a deliberate interaction (pausing mid-air, picking up twice, opening a door from the
-wrong side) rather than just coverage. Every rule finding is replayed on the game before it is filed: 73% of the LLM
-agent's level 1 reports reproduce exactly (timing-driven ones, like a patrolling enemy, do not yet). Bugs 11 and 12
-were never found. Reproduce with
-`python scripts/benchmark.py --build Builds/Windows/GlitchGarden.exe --level 2 --setups random,explorer,rl,llm,llm-heuristic --runs 3`.
+- **2D:** the LLM agent found about three times as many bugs as RL exploration alone and did as well on the held-out
+  level. 73% of its level-1 reports reproduced exactly on replay. Bugs 11 and 12 were never found.
+- **3D tuning:** recall rose from 0.17 to 1.00 over six rounds on map 1, each fixing what the last run showed (probe
+  loops, HUD misreadings, views too small to see, the player mistaken for a floating object).
+- **3D held out:** frozen v6 fell to 0.28 on map 2 because probes were placed by map-1 place names. The survey-first
+  v7.2, frozen at commit `96271d5`, scored 0.83 (0.83, 0.75, 0.92) on map 3, built afterwards.
+- **Remaining weakness:** spatial judgement from one view. The survey read the map-3 stairwell as "a paved street",
+  so the corner trap was never found.
 
-## 3D: Glitch City and the engine SDK
+Full analysis and threats to validity: [docs/evaluation](docs/evaluation/README.md) and
+[the report](docs/report/README.md).
 
-The same agent also tests a 3D game it reaches through a small engine-agnostic protocol (JSON lines over TCP,
-lockstep time, [spec](docs/sdk/protocol.md)) instead of ML-Agents. A drop-in Unity package
-([`sdk/unity/com.aiplaytester.sdk`](sdk/unity/com.aiplaytester.sdk)) implements it for any Unity game: one interface,
-one call, and the SDK adds frame capture, measured FPS, and every logged error and exception by itself. The test game,
-**Glitch City** ([`unity3d/`](unity3d)), is a URP town built from code with free CC0 Poly Haven textures and 12 seeded
-3D bugs, most of them real engine faults (a floor slab with no collider, a collider with nothing drawn, a genuine
-`NullReferenceException`, a missing texture). A Python twin of the town reads the same layout file, so the agent and
-its oracles are developed and tested in CI without Unity.
+## Project history
 
-| Setup (3 runs x 600 steps, local Qwen3-VL 4B) | Recall | Precision | False reports, bug-free build |
-| --- | --- | --- | --- |
-| random | 0.08 | 1.00 | – |
-| frontier explorer | 0.11 | 1.00 | – |
-| **LLM agent** (QA probes, look-around vision checks, replay) | **1.00** | **1.00** | **0 in 3 runs** |
-| LLM agent v6 on **held-out map 2** (frozen code, new layout and place names) | 0.28 | 1.00 | 0 in 3 runs |
-| **LLM agent v7.2 on held-out map 3** (surveys each place first; frozen before map 3 existed) | **0.83** | **1.00** | **0 in 3 runs** |
+| Date | Milestone |
+| --- | --- |
+| 2026-12-11 | Scaffold: agent, oracles, 2D Unity game, dashboard, CI |
+| 2026-12-11 | RL explorer trained (PPO + curiosity); found a level-design fault (an impassable wall) along the way |
+| 2026-12-11 | Targeted QA probes; benchmark v2 (LLM recall 0.17 to 0.58) |
+| 2026-12-11 | WebGL demo live on Vercel; dashboard live on Streamlit |
+| 2026-12-11 | Replay check on Unity; held-out level 2 (LLM recall 0.67) |
+| 2026-12-12 | 3D phase: engine-agnostic protocol, Unity SDK, Glitch City; first build passed 31/31 checks |
+| 2026-12-12 | Six 3D tuning rounds; counterfactual player mask; map 1 recall 1.00 |
+| 2026-12-16 | Held-out map 2: recall 0.28; failure traced to keyword-based probe placement |
+| 2026-12-16 | Agent v7 to v7.2: survey each place first; frozen at `96271d5` |
+| 2026-12-16 | Held-out map 3: recall 0.83, precision 1.00, no false reports |
+| 2026-12-17 | SDK recording mode and demo video tooling; project report |
 
-Recall rose from 0.17 to 1.00 over six rounds on the real build, each fixing what the previous one showed (a looping
-model, HUD misreadings, views shrunk too small to see, the player mistaken for a floating object). The last fix is a
-counterfactual check: grey out the player and ask again; asking the model to "look again" did not work. These numbers
-are tuned on this city. On a held-out second map (the harbour district, agent frozen first), recall fell to 0.28
-while precision stayed at 1.00 with no false reports. The vision checks transferred; choosing *where* to run each
-test did not, because it leaned on map-1 place names ("garage", "crate", "vending") that map 2 does not use. Agent v7
-fixes that: it first visits every point of interest and asks the vision model which tests fit there. Frozen, it then
-scored 0.83 on a third map built afterwards (random 0.08, explorer 0.14), with no false reports. Details: [docs/evaluation](docs/evaluation/README.md#3d-glitch-city-unity-67-urp-2026-12-12).
-Check any 3D build with `python scripts/check_game3d.py --game path/to/Game.exe` (protocol conformance, determinism,
-seeded-bug parity) and benchmark it with `python scripts/benchmark3d.py --game path/to/Game.exe --setups random,explorer,llm`.
+The commit log on `main` follows the same order.
 
 ## Ethics
 
-The agent supports QA testers rather than replacing them: it handles repetitive regression runs and
-leaves judgement, feel and fun to people. It runs locally, so unreleased builds never leave the
-machine. False positives cost developer time, so only replay-verified bugs are filed automatically.
+The agent is built to support QA testers, not replace them: it takes the repetitive regression runs and leaves feel,
+fun, difficulty and judgement to people. Its reports are written for a tester to triage. It runs locally, so
+unreleased builds and frames never leave the machine; cloud model providers are opt-in. False reports waste
+developer time, so precision and clean-build runs are part of every evaluation, vision claims must survive a
+counterfactual check, and only replay-confirmed bugs are filed automatically. Both games are original, the 3D art is
+CC0, and Asset Store packs and Unity Starter Assets were avoided so the repository can stay public. More in
+[the report](docs/report/README.md#8-ethics-and-responsible-ai).
+
+## Licence and credits
+
+MIT, see [LICENSE](LICENSE). Textures and sky by [Poly Haven](https://polyhaven.com) (CC0), credited in
+`unity3d/Assets/City/Textures/CREDITS.md`. Qwen3-VL is by the Qwen team (Apache 2.0). Unity ML-Agents is by Unity
+Technologies (Apache 2.0).
