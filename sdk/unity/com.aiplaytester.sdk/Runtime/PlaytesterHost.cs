@@ -35,6 +35,7 @@ namespace AiPlaytester
         bool busy, wasConnected, quitting;
         int stepCount;
         Texture2D small;
+        PlaytesterRecorder recorder;   // -playtester-record DIR: full-resolution frames for demo videos
         static readonly object Gate = new object();
         static readonly List<string> Errors = new List<string>();
         static readonly List<Dictionary<string, object>> Events = new List<Dictionary<string, object>>();
@@ -62,6 +63,7 @@ namespace AiPlaytester
             DontDestroyOnLoad(go);
             var host = go.AddComponent<PlaytesterHost>();
             host.game = game;
+            host.recorder = PlaytesterRecorder.FromArgs();
             try
             {
                 host.server = new PlaytesterServer(port);
@@ -223,6 +225,7 @@ namespace AiPlaytester
                         // a few frozen frames (dt = 0) so lighting, probes and cameras settle before the first picture
                         for (int k = 0; k < 3; k++) yield return null;
                         yield return new WaitForEndOfFrame();
+                        recorder?.Capture();
                         Run(reply, () => Observation(1000.0 / Math.Max(1, captureFramerate)));
                         break;
                     }
@@ -243,8 +246,14 @@ namespace AiPlaytester
                             double now = Time.realtimeSinceStartupAsDouble;
                             if (k > 0) { total += now - prev; intervals++; }
                             prev = now;
+                            if (recorder != null && k < frames - 1)
+                            {
+                                yield return new WaitForEndOfFrame();   // the same frame, once it is drawn
+                                recorder.Capture();
+                            }
                         }
                         yield return new WaitForEndOfFrame();
+                        recorder?.Capture();
                         if (intervals == 0) { total = Time.realtimeSinceStartupAsDouble - prev; intervals = 1; }
                         Time.timeScale = 0f;
                         Application.targetFrameRate = idleFrameRate;
@@ -266,6 +275,7 @@ namespace AiPlaytester
             if (quitting)
             {
                 yield return new WaitForSecondsRealtime(0.3f);
+                recorder?.Flush();
                 Application.Quit();
             }
         }
@@ -332,6 +342,7 @@ namespace AiPlaytester
             string error = Guard(() => game.WriteState(state));
             if (error != null) ReportError(error);
             state["fps"] = Math.Round(1000.0 / frameMs, 1);
+            if (recorder != null) state["rec_frame"] = recorder.Count - 1;
             state["frame_ms"] = Math.Round(frameMs, 1);
             lock (Gate)
             {
