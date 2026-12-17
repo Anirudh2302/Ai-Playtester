@@ -52,7 +52,7 @@ GAME = (40, 110, 1280, 720)   # x, y, w, h of the footage in the live-run layout
 
 SHORT = {1: "Floor hole", 2: "Invisible wall", 3: "No colliders", 4: "Corner trap", 5: "Physics launch",
          6: "Pause lock", 7: "Machine crash", 8: "FPS drop", 9: "Missing texture", 10: "Door w/o key",
-         11: "Respawn loop", 12: "Coin not counted"}
+         11: "Bad respawn", 12: "Coin not counted"}
 
 def _find_inter() -> Path | None:
     """Inter (OFL) from PLAYTESTER_FONTS, demo/fonts or the system; None means fall back to Segoe UI on Windows."""
@@ -83,6 +83,16 @@ def font(size: int, weight: str = "Regular", mono: bool = False) -> ImageFont.Fr
         display = INTER / f"InterDisplay-{weight}{ext}"
         return ImageFont.truetype(str(display if size >= 40 and display.exists() else INTER / f"Inter-{weight}{ext}"), size)
     return ImageFont.truetype(str(WIN_FONTS / SEGOE.get(weight, "segoeui.ttf")), size)
+
+
+def display_title(t: str, limit: int = 70) -> str:
+    """A finding title fit for the screen: no source location, cut at a word boundary."""
+    t = str(t).split(" (at ")[0].rstrip(" (")
+    if t.startswith("Game error: "):
+        t = "Game crashed: " + t[len("Game error: "):].split(":")[0]
+    if len(t) > limit:
+        t = t[:limit].rsplit(" ", 1)[0] + "..."
+    return t
 
 
 def ease(x: float) -> float:
@@ -144,12 +154,14 @@ class Recording:
         self.level = start.get("level", 3)
         self.steps = start.get("steps", 600)
         self.seeded = seeded_3d(self.level)
-        self.findings = [e for e in self.timeline if e.get("call") == "finding"]
-        for f in self.findings:
-            b = {"kind": f["kind"], "title": f["title"], "zone": f["zone"], "evidence": {}}
-            f["bug_ids"] = [i for i, (_, check) in self.seeded.items() if check(b)]
         bugs_json = self.dir / "run" / "bugs.json"
         self.bugs = json.loads(bugs_json.read_text()) if bugs_json.exists() else []
+        self.findings = [e for e in self.timeline if e.get("call") == "finding"]
+        for f in self.findings:
+            filed = next((b for b in self.bugs if b.get("title") == f["title"]), None)
+            b = {"kind": f["kind"], "title": f["title"], "zone": f["zone"], "evidence": (filed or {}).get("evidence", {})}
+            f["bug_ids"] = [i for i, (_, check) in self.seeded.items() if check(b)]
+            f["show"] = display_title(f["title"])
         cut = next((e["rec_frame"] for e in self.timeline if e.get("call") == "verify_start"), None)
         self.last = min(self.count - 1, cut) if cut is not None else self.count - 1
         self.confirmed = [e for e in self.timeline if e.get("call") == "verified" and e.get("ok")]
@@ -173,7 +185,7 @@ def decisions_until(rec: Recording, frame: int) -> list[dict]:
 
 def feed_item(e: dict) -> tuple[str, tuple, str] | None:
     if e.get("call") == "finding":
-        return "BUG", PINK, e["title"]
+        return "BUG", PINK, display_title(e["title"], 120)
     a = e.get("answer") if isinstance(e.get("answer"), dict) else {}
     k = e.get("kind")
     if k == "survey":
@@ -245,14 +257,17 @@ def bug_popup(img: Image.Image, title: str, bug_ids: list[int], age: float):
     if age > 2.2:
         return
     a = ease(age / 0.18) * (1 if age < 1.9 else max(0, 1 - (age - 1.9) / 0.3))
-    x, y, w = GAME[0] + 40, GAME[1] + 40, 760
+    w = 820
+    lines = wrap(title, 30, w - 52, "SemiBold")[:2]
+    h = 70 + 38 * len(lines)
+    x, y = GAME[0] + 30, GAME[1] + GAME[3] - h - 30   # bottom left: clear of the game's HUD bar at the top
     ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
-    d.rounded_rectangle([x, y, x + w, y + 132], 16, fill=(12, 10, 18, int(225 * a)), outline=(*PINK, int(255 * a)), width=3)
+    d.rounded_rectangle([x, y, x + w, y + h], 16, fill=(12, 10, 18, int(232 * a)), outline=(*PINK, int(255 * a)), width=3)
     tag = "BUG FOUND" + (f"  ·  seeded bug #{bug_ids[0]}" if bug_ids else "")
-    d.text((x + 26, y + 18), tag, font=font(26, "Bold"), fill=(*PINK, int(255 * a)))
-    for j, ln in enumerate(wrap(title, 30, w - 52, "SemiBold")[:2]):
-        d.text((x + 26, y + 56 + 36 * j), ln, font=font(30, "SemiBold"), fill=(*TEXT, int(255 * a)))
+    d.text((x + 26, y + 16), tag, font=font(26, "Bold"), fill=(*PINK, int(255 * a)))
+    for j, ln in enumerate(lines):
+        d.text((x + 26, y + 56 + 38 * j), ln, font=font(30, "SemiBold"), fill=(*TEXT, int(255 * a)))
     img.paste(ov, (0, 0), ov)
 
 
@@ -321,7 +336,7 @@ def seg_cold_open(v: Video, rec: Recording, picks: list[dict]):
                 a = ease(age / 0.12)
                 d.rectangle([0, H - 210, W, H - 70], fill=(10, 8, 16, int(210 * a)))
                 d.text((80, H - 196), "BUG FOUND", font=font(34, "Bold"), fill=(*PINK, int(255 * a)))
-                d.text((80, H - 150), f["title"][:70], font=font(52, "Bold"), fill=(*TEXT, int(255 * a)))
+                d.text((80, H - 150), f["show"], font=font(52, "Bold"), fill=(*TEXT, int(255 * a)))
                 img.paste(ov, (0, 0), ov)
             v.put(img)
     for i in range(8):   # glitch out to black
@@ -435,8 +450,11 @@ def seg_live(v: Video, rec: Recording, fast: int):
         d.rounded_rectangle([GAME[0] - 2, GAME[1] - 2, GAME[0] + GAME[2] + 2, GAME[1] + GAME[3] + 2], 6,
                             outline=LINE, width=2)
         if mode == "survey":
-            text(d, (GAME[0] + 24, GAME[1] + GAME[3] - 58), "SURVEY: the agent visits every point of interest once",
-                 24, "SemiBold", CYAN)
+            cap = "SURVEY: the agent visits every point of interest once and asks the model what to test there"
+            cw = font(24, "SemiBold").getlength(cap)
+            cy = GAME[1] + GAME[3] - 74
+            d.rounded_rectangle([GAME[0] + 20, cy, GAME[0] + 52 + cw, cy + 50], 10, fill=(10, 12, 18))
+            text(d, (GAME[0] + 36, cy + 12), cap, 24, "SemiBold", CYAN)
         # findings that happen at or before this frame
         for f in rec.findings:
             key = id(f)
@@ -451,7 +469,7 @@ def seg_live(v: Video, rec: Recording, fast: int):
         for b in list(flash):
             flash[b] = max(0.0, flash[b] - 1 / (FPS * 1.2))
         for start_vi, f in popups[-1:]:
-            bug_popup(img, f["title"], f["bug_ids"], (vi - start_vi) / FPS)
+            bug_popup(img, f["show"], f["bug_ids"], (vi - start_vi) / FPS)
         # agent feed
         items = feed_cache.get(fi)
         if items is None:
@@ -465,21 +483,60 @@ def seg_live(v: Video, rec: Recording, fast: int):
         if vi < 6:
             img = glitch(img, 1 - vi / 6, vi)
         v.put(img)
+        last_img = img
+    if plan:   # hold the last frame with this run's score in context
+        avg = mean_recall(ROOT / "docs/evaluation/benchmark3d_unity_map3.csv", "llm")
+        replayed = ", every report replay-confirmed" if rec.bugs and len(rec.confirmed) >= len(rec.bugs) else ""
+        msg = f"This run: {len(found)} of 12 seeded bugs{replayed}.   Average over 3 runs: {round(100 * avg)}%"
+        for k in range(int(3.0 * FPS)):
+            img = last_img.copy()
+            ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            d = ImageDraw.Draw(ov)
+            a = ease(k / 8)
+            d.rectangle([GAME[0], GAME[1] + GAME[3] // 2 - 60, GAME[0] + GAME[2], GAME[1] + GAME[3] // 2 + 60],
+                        fill=(10, 12, 18, int(225 * a)))
+            for j, ln in enumerate(wrap(msg, 34, GAME[2] - 80, "SemiBold")[:2]):
+                d.text((GAME[0] + GAME[2] // 2, GAME[1] + GAME[3] // 2 - 22 + 44 * j - (22 if len(wrap(msg, 34, GAME[2] - 80, "SemiBold")) > 1 else 0)),
+                       ln, font=font(34, "SemiBold"), fill=(*TEXT, int(255 * a)), anchor="mm")
+            img.paste(ov, (0, 0), ov)
+            v.put(img)
     return found
 
 
+MASK_WORDS = ("grey", "gray", "placeholder", "mask")
+
+
 def seg_trust(v: Video, rec: Recording, dur=11.0):
-    """The counterfactual check, with a frame from the run."""
+    """The counterfactual check. Shows a real claim from the run only when it is a clean example (kept with a recheck
+    that names the same thing, or dropped because it was about the player); otherwise explains the rule on a frame."""
     inspects = [e for e in rec.timeline if e.get("call") == "llm" and e.get("kind") == "inspect"]
-    claim = next((e for k, e in enumerate(inspects) if not e.get("masked") and (e.get("answer") or {}).get("bugs")
-                  and k + 1 < len(inspects) and inspects[k + 1].get("masked")), None)
-    if claim is None:
-        return
-    recheck = inspects[inspects.index(claim) + 1]
-    said = str(((claim.get("answer") or {}).get("bugs") or [{}])[0].get("what", ""))
-    again = ((recheck.get("answer") or {}).get("bugs") or [])
-    kept = bool(again)
-    frame = rec.frame(claim["rec_frame"], (820, 461))
+
+    def claims(e):
+        return [b for b in ((e.get("answer") or {}).get("bugs") or []) if isinstance(b, dict)
+                and isinstance(b.get("confidence"), (int, float)) and b["confidence"] >= 0.6]
+
+    example = None
+    for k, e in enumerate(inspects[:-1]):
+        nxt = inspects[k + 1]
+        if e.get("masked") or not nxt.get("masked") or not claims(e):
+            continue
+        said = str(claims(e)[0].get("what", ""))
+        again = [b for b in claims(nxt) if not any(w in str(b.get("what", "")).lower() for w in MASK_WORDS)]
+        if again:
+            example = (e, said, f"\u201c{again[0].get('what')}\u201d", True)
+            break
+        if not claims(nxt) and any(w in said.lower() for w in ("blue", "capsule", "floating", "figure", "player")):
+            example = example or (e, said, "nothing: the claim was about the player", False)
+    if example:
+        e, said, msg2, kept = example
+        frame_idx, msg1 = e["rec_frame"], f"\u201c{said}\u201d"
+        verdict = ("Claim survives: filed as a bug.", LIME) if kept else ("Claim gone: dropped.", AMBER)
+    else:
+        frame_idx = next((x["rec_frame"] for x in rec.timeline if x.get("call") == "reset" and x.get("checkpoint")), 0)
+        msg1 = "It reports what looks wrong in the view."
+        msg2 = "Asked again with the player hidden, a claim about the player disappears."
+        verdict = ("Filed only if the claim survives.", LIME)
+    frame = rec.frame(frame_idx, (820, 461))
     masked = frame.copy()
     md = ImageDraw.Draw(masked)
     md.rectangle([int(820 * .38), int(461 * .30), int(820 * .62), int(461 * .95)], fill=(128, 128, 128))
@@ -489,25 +546,23 @@ def seg_trust(v: Video, rec: Recording, dur=11.0):
         img = Image.new("RGB", (W, H), BG)
         d = ImageDraw.Draw(img)
         out = min(1, (dur - t) / 0.4)
-        a1, a2, a3 = (ease((t - s) / 0.5) * out for s in (0.3, 3.0, 6.0))
+        a1, a2, a3 = (ease((t - s_) / 0.5) * out for s_ in (0.3, 3.0, 6.0))
         text(d, (90, 110), "Small models hallucinate. So it checks its own eyes.", 56, "Bold", TEXT)
         text(d, (90, 190), "Before a visual bug is filed, the player is greyed out and the model looks again.", 30,
              "Regular", DIM)
+        sc = lambda col, a: tuple(int(BG[k] + (col[k] - BG[k]) * a) for k in range(3))
         if a1 > 0:
             img.paste(fade(frame, a1), (90, 300))
-            text(d, (90, 790), "1. The model sees:", 26, "SemiBold", tuple(int(c * a1) for c in CYAN))
-            for j, ln in enumerate(wrap(f"\u201c{said}\u201d", 30, 800)[:2]):
-                text(d, (90, 830 + 40 * j), ln, 30, "Medium", tuple(int(c * a1) for c in TEXT))
+            text(d, (90, 790), "1. The model looks:", 26, "SemiBold", sc(CYAN, a1))
+            for j, ln in enumerate(wrap(msg1, 30, 800)[:2]):
+                text(d, (90, 830 + 40 * j), ln, 30, "Medium", sc(TEXT, a1))
         if a2 > 0:
             img.paste(fade(masked, a2), (1010, 300))
-            text(d, (1010, 790), "2. Same view, player masked:", 26, "SemiBold", tuple(int(c * a2) for c in CYAN))
-            msg = f"\u201c{again[0].get('what')}\u201d" if kept else "nothing: the claim was about the player"
-            for j, ln in enumerate(wrap(msg, 30, 800)[:2]):
-                text(d, (1010, 830 + 40 * j), ln, 30, "Medium", tuple(int(c * a2) for c in TEXT))
+            text(d, (1010, 790), "2. Same view, player masked:", 26, "SemiBold", sc(CYAN, a2))
+            for j, ln in enumerate(wrap(msg2, 30, 800)[:2]):
+                text(d, (1010, 830 + 40 * j), ln, 30, "Medium", sc(TEXT, a2))
         if a3 > 0:
-            col = LIME if kept else AMBER
-            s = "Claim survives: filed as a bug." if kept else "Claim gone: dropped."
-            text(d, (W / 2, 975), s, 40, "Bold", tuple(int(BG[k] + (col[k] - BG[k]) * a3) for k in range(3)), anchor="mm")
+            text(d, (W / 2, 975), verdict[0], 40, "Bold", sc(verdict[1], a3), anchor="mm")
         v.put(img)
         if i == int(6.0 * FPS):
             v.mark("bug")
@@ -594,7 +649,7 @@ def seg_report(v: Video, rec: Recording, dur=9.0):
     if bug is None:
         return
     f = next((x for x in rec.findings if x["title"] == bug["title"]), None)
-    thumbs = [rec.frame(max(0, f["rec_frame"] - 36 + 12 * k), (352, 198)) for k in range(4)] if f else []
+    thumbs = [rec.frame(max(0, f["rec_frame"] - 36 + 12 * k), (400, 225)) for k in range(4)] if f else []
     replay = bug.get("replay") or {}
     acts = replay.get("actions") or []
     runs, prev = [], None
@@ -603,7 +658,7 @@ def seg_report(v: Video, rec: Recording, dur=9.0):
             runs[-1][1] += 1
         else:
             runs.append([a_, 1])
-    steps = [f"teleport to {replay.get('checkpoint') or 'spawn'}"] + [f"{a_} x{n}" if n > 1 else a_ for a_, n in runs[-6:]]
+    steps = [f"teleport to {replay.get('checkpoint') or 'spawn'}"] + [f"{a_} x{n}" if n > 1 else a_ for a_, n in runs[-5:]]
     v.mark("whoosh")
     for i in range(int(dur * FPS)):
         t = i / FPS
@@ -617,7 +672,7 @@ def seg_report(v: Video, rec: Recording, dur=9.0):
         oy = 30 * (1 - a)
         c = lambda col: tuple(int(BG[k] + (col[k] - BG[k]) * a) for k in range(3))
         text(d, (x + 40, y + 36 + oy), f"{bug.get('kind', '').upper()}  ·  zone: {bug.get('zone')}", 24, "Bold", c(PINK))
-        text(d, (x + 40, y + 80 + oy), bug.get("title", "")[:80], 46, "Bold", c(TEXT))
+        text(d, (x + 40, y + 80 + oy), display_title(bug.get("title", "")), 46, "Bold", c(TEXT))
         text(d, (x + 40, y + 170 + oy), "Steps to reproduce", 24, "SemiBold", c(CYAN))
         for j, s in enumerate(steps):
             text(d, (x + 40, y + 210 + 36 * j + oy), f"{j + 1}. {s}", 26, "Regular", c(TEXT), mono=True)
@@ -625,9 +680,9 @@ def seg_report(v: Video, rec: Recording, dur=9.0):
         text(d, (x + 900, y + 170 + oy), "Replay", 24, "SemiBold", c(CYAN))
         text(d, (x + 900, y + 210 + oy), "confirmed: the same inputs trigger it again" if ok else "not replayed", 28,
              "Medium", c(LIME if ok else DIM))
-        text(d, (x + 900, y + 290 + oy), "Evidence clip", 24, "SemiBold", c(CYAN))
+        text(d, (x + 40, y + 450 + oy), "Evidence clip (the last seconds before the bug)", 24, "SemiBold", c(CYAN))
         for k, th in enumerate(thumbs):
-            img.paste(fade(th, a), (int(x + 900 + (k % 2) * 370), int(y + 320 + (k // 2) * 212 + oy)))
+            img.paste(fade(th, a), (int(x + 40 + k * 420), int(y + 490 + oy)))
         v.put(img)
 
 
