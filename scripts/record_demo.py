@@ -117,7 +117,7 @@ def record(name: str, a, use_llm: bool, steps: int, out: Path) -> None:
                                   launch_args=["-playtester-record", str(frames)]))
     log(call="start", setup=name, level=a.level, steps=steps)
     summary = graph3d.run_playtest3d(cfg, env, llm=llm)
-    log(call="end", bugs=summary.get("bugs"), confirmed=summary.get("bugs_confirmed"))
+    log(call="end", bugs=summary.get("bugs_found"), confirmed=summary.get("bugs_confirmed"))
     cut = next((e["rec_frame"] for e in LOG if e.get("call") == "verify_start"), None)
     if cut is not None:   # the replay check re-plays every finding: not needed in the video, and it doubles the size
         for f in frames.glob("*.jpg"):

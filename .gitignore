@@ -32,3 +32,6 @@ unity3d/*.slnx
 unity3d/Assets/City/Textures/*
 !unity3d/Assets/City/Textures/CREDITS.md
 unity3d/Assets/City/Resources/CityMaterials*
+
+# demo recordings and renders (large; made by scripts/record_demo.py and make_demo_video.py)
+demo/
