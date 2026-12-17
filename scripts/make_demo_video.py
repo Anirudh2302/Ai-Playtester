@@ -462,6 +462,7 @@ def seg_live(v: Video, rec: Recording, fast: int):
                 shown.add(key)
                 popups.append((vi, f))
                 v.mark("bug")
+                f["new_ids"] = [b for b in f["bug_ids"] if b not in found]
                 for b in f["bug_ids"]:
                     if b not in found:
                         found.add(b)
@@ -469,7 +470,7 @@ def seg_live(v: Video, rec: Recording, fast: int):
         for b in list(flash):
             flash[b] = max(0.0, flash[b] - 1 / (FPS * 1.2))
         for start_vi, f in popups[-1:]:
-            bug_popup(img, f["show"], f["bug_ids"], (vi - start_vi) / FPS)
+            bug_popup(img, f["show"], f.get("new_ids", []), (vi - start_vi) / FPS)
         # agent feed
         items = feed_cache.get(fi)
         if items is None:
@@ -487,7 +488,7 @@ def seg_live(v: Video, rec: Recording, fast: int):
     if plan:   # hold the last frame with this run's score in context
         avg = mean_recall(ROOT / "docs/evaluation/benchmark3d_unity_map3.csv", "llm")
         replayed = ", every report replay-confirmed" if rec.bugs and len(rec.confirmed) >= len(rec.bugs) else ""
-        msg = f"This run: {len(found)} of 12 seeded bugs{replayed}.   Average over 3 runs: {round(100 * avg)}%"
+        msg_lines = [f"This run: {len(found)} of 12 seeded bugs{replayed}", f"Average over 3 runs: {round(100 * avg)}%"]
         for k in range(int(3.0 * FPS)):
             img = last_img.copy()
             ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
@@ -495,9 +496,10 @@ def seg_live(v: Video, rec: Recording, fast: int):
             a = ease(k / 8)
             d.rectangle([GAME[0], GAME[1] + GAME[3] // 2 - 60, GAME[0] + GAME[2], GAME[1] + GAME[3] // 2 + 60],
                         fill=(10, 12, 18, int(225 * a)))
-            for j, ln in enumerate(wrap(msg, 34, GAME[2] - 80, "SemiBold")[:2]):
-                d.text((GAME[0] + GAME[2] // 2, GAME[1] + GAME[3] // 2 - 22 + 44 * j - (22 if len(wrap(msg, 34, GAME[2] - 80, "SemiBold")) > 1 else 0)),
-                       ln, font=font(34, "SemiBold"), fill=(*TEXT, int(255 * a)), anchor="mm")
+            for j, ln in enumerate(msg_lines):
+                d.text((GAME[0] + GAME[2] // 2, GAME[1] + GAME[3] // 2 - 22 + 46 * j), ln,
+                       font=font(34 if j == 0 else 30, "SemiBold" if j == 0 else "Regular"),
+                       fill=(*(TEXT if j == 0 else CYAN), int(255 * a)), anchor="mm")
             img.paste(ov, (0, 0), ov)
             v.put(img)
     return found
