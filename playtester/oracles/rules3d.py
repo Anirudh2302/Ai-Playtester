@@ -59,7 +59,8 @@ class OracleSuite3D:
                                {"contacts": s.get("contacts")}))
 
         vel = s.get("vel") or [0, 0, 0]
-        speed = math.sqrt(sum(float(v) ** 2 for v in vel))
+        vx, vy, vz = (float(v) for v in vel)
+        speed = math.sqrt(vx ** 2 + max(vy, 0.0) ** 2 + vz ** 2)   # falling fast is gravity, not a launch
         launched, self.fast = speed > self.max_speed and not self.fast, speed > self.max_speed
         if launched:  # report the launch, not every step of the flight
             out.append(Finding("physics", f"Physics launched the player at {speed:.0f} m/s", step, pos, zone,

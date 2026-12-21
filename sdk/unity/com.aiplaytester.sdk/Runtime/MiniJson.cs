@@ -64,7 +64,12 @@ namespace AiPlaytester
                 case bool b: sb.Append(b ? "true" : "false"); break;
                 case float f: WriteNumber(sb, f); break;
                 case double x: WriteNumber(sb, x); break;
-                case int or long or short or byte or uint or ulong: sb.Append(Convert.ToString(v, CultureInfo.InvariantCulture)); break;
+                case int _:
+                case long _:
+                case short _:
+                case byte _:
+                case uint _:
+                case ulong _: sb.Append(Convert.ToString(v, CultureInfo.InvariantCulture)); break;
                 case Vector3 p: sb.Append('['); WriteNumber(sb, p.x); sb.Append(','); WriteNumber(sb, p.y); sb.Append(','); WriteNumber(sb, p.z); sb.Append(']'); break;
                 case Vector2 q: sb.Append('['); WriteNumber(sb, q.x); sb.Append(','); WriteNumber(sb, q.y); sb.Append(']'); break;
                 case IDictionary dict:

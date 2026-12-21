@@ -61,3 +61,11 @@ def test_held_out_map_bug_is_caught_only_when_on(bug_id, level, landmark):
         _, found = run(env, script, checkpoint)
         env.close()
         assert (any(seeded[bug_id][1](b) for b in found) if want else found == []), found
+
+
+def test_falling_fast_is_not_a_physics_launch():
+    from playtester.oracles.rules3d import OracleSuite3D
+
+    state = {"x": 0, "y": 5, "z": 0, "grounded": False, "fps": 60}
+    assert not OracleSuite3D().check(1, "forward", {**state, "vel": [0, -50, 3]})
+    assert [f.kind for f in OracleSuite3D().check(1, "forward", {**state, "vel": [0, 40, 3]})] == ["physics"]
