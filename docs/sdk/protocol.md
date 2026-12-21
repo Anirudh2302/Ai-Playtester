@@ -17,6 +17,10 @@ While a client is connected the game is **paused between requests**. `step` appl
 `frames` rendered frames (default 4), captures the screen, pauses again and replies. Wall-clock speed therefore
 never changes what the agent sees, and a slow model cannot make the game run ahead of it.
 
+If the game pauses itself (Unity: `Time.timeScale = 0`), that pause is kept between steps. A game that loads areas
+asynchronously finishes loading before `reset` replies, and a `step` that leaves an area replies once the next one is
+up (Unity: implement `IPlaytesterLoading`).
+
 ## Commands
 
 | Command | Args | Result |

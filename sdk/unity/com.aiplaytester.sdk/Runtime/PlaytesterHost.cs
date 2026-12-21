@@ -29,11 +29,13 @@ namespace AiPlaytester
         [Tooltip("Game time per frame while the agent drives (Time.captureFramerate).")] public int captureFramerate = 30;
         [Tooltip("Frame rate cap while waiting for the agent, to leave the GPU to the model.")] public int idleFrameRate = 15;
         [Range(1, 100)] public int jpegQuality = 75;
+        [Tooltip("Seconds of real time a game that implements IPlaytesterLoading may spend loading.")] public float loadTimeout = 50f;
 
         IPlaytesterGame game;
         PlaytesterServer server;
         bool busy, wasConnected, quitting;
         int stepCount;
+        float gameTimeScale = 1f;      // the game's own time scale: many games pause by setting Time.timeScale to 0
         Texture2D small;
         PlaytesterRecorder recorder;   // -playtester-record DIR: full-resolution frames for demo videos
         static readonly object Gate = new object();
@@ -219,9 +221,28 @@ namespace AiPlaytester
                         string error = Guard(() =>
                         {
                             stepCount = 0;
+                            gameTimeScale = 1f;
                             game.ResetGame(MiniJson.GetString(args, "checkpoint"), MiniJson.GetInt(args, "seed"));
                         });
                         if (error != null) { Fail(reply, error); break; }
+                        if (game is IPlaytesterLoading loading)
+                        {
+                            Time.timeScale = 1f;
+                            Application.targetFrameRate = -1;
+                            double deadline = Time.realtimeSinceStartupAsDouble + loadTimeout;
+                            bool ready = false;
+                            while (!ready && error == null)
+                            {
+                                yield return null;
+                                error = Guard(() => ready = loading.ContinueReset());
+                                if (!ready && error == null && Time.realtimeSinceStartupAsDouble > deadline)
+                                    error = $"reset did not finish loading within {loadTimeout:0} s";
+                            }
+                            gameTimeScale = Time.timeScale;
+                            Time.timeScale = 0f;
+                            Application.targetFrameRate = idleFrameRate;
+                            if (error != null) { Fail(reply, error); break; }
+                        }
                         // a few frozen frames (dt = 0) so lighting, probes and cameras settle before the first picture
                         for (int k = 0; k < 3; k++) yield return null;
                         yield return new WaitForEndOfFrame();
@@ -236,7 +257,7 @@ namespace AiPlaytester
                         stepCount++;
                         string error = Guard(() => game.BeginStep(action));
                         if (error != null) ReportError(error);   // a game exception is a finding, not a protocol error
-                        Time.timeScale = 1f;
+                        Time.timeScale = gameTimeScale;
                         Application.targetFrameRate = -1;
                         double prev = 0, total = 0;
                         int intervals = 0;
@@ -252,9 +273,16 @@ namespace AiPlaytester
                                 recorder.Capture();
                             }
                         }
+                        if (game is IPlaytesterLoading between && between.IsLoading)
+                        {
+                            double deadline = Time.realtimeSinceStartupAsDouble + loadTimeout;
+                            while (between.IsLoading && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                            if (between.IsLoading) ReportError($"still loading after {loadTimeout:0} s");
+                        }
                         yield return new WaitForEndOfFrame();
                         recorder?.Capture();
                         if (intervals == 0) { total = Time.realtimeSinceStartupAsDouble - prev; intervals = 1; }
+                        gameTimeScale = Time.timeScale;   // remember a pause the game made itself
                         Time.timeScale = 0f;
                         Application.targetFrameRate = idleFrameRate;
                         error = Guard(() => game.EndStep());

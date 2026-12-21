@@ -45,4 +45,19 @@ namespace AiPlaytester
         /// {"reachable": bool, "points": [[x, y, z], ...]}.</summary>
         IDictionary<string, object> NavPath(Vector3 target);
     }
+
+    /// <summary>
+    /// Optional, for games that load scenes asynchronously. Implement it next to <see cref="IPlaytesterGame"/> and the
+    /// host waits for loading instead of handing the agent a loading screen.
+    /// </summary>
+    public interface IPlaytesterLoading
+    {
+        /// <summary>Called once per frame after ResetGame, with game time running, until it returns true. The host
+        /// gives up and fails the reset after <see cref="PlaytesterHost.loadTimeout"/> seconds.</summary>
+        bool ContinueReset();
+
+        /// <summary>True while the game is between scenes (for example after walking through an exit). A step that
+        /// ends while this is true is extended until it is false.</summary>
+        bool IsLoading { get; }
+    }
 }

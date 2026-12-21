@@ -55,6 +55,12 @@ ran. Agent v7.2 fixes that by asking the vision model which tests fit each place
 built after it was frozen. No clean run (a build with every bug switched off) of v6 or v7.2 filed a single report
 (15 clean runs across the three maps).
 
+**On a real game it did not write:** the playtester was also run on Unity's open-source
+[Chop Chop](https://github.com/UnityTechnologies/open-project-1), with no planted bugs. It reported real problems with
+3 separate causes, including a place where the player falls out of the world forever. The rule checks found them, not
+the vision model, and 5 of the LLM agent's 17 reports were false. Details:
+[docs/evaluation](docs/evaluation/README.md#a-real-third-party-game-chop-chop-2026-12-21).
+
 ## How it works
 
 ![System architecture](docs/report/architecture.png)
@@ -277,6 +283,7 @@ Full analysis and threats to validity: [docs/evaluation](docs/evaluation/README.
 | 2026-12-16 | Agent v7 to v7.2: survey each place first; frozen at `96271d5` |
 | 2026-12-16 | Held-out map 3: recall 0.83, precision 1.00, no false reports |
 | 2026-12-17 | SDK recording mode and demo video tooling; project report |
+| 2026-12-21 | First third-party game, Chop Chop: 4 real errors from 3 causes, 5 false reports |
 
 The commit log on `main` follows the same order.
 
