@@ -53,6 +53,7 @@ public sealed class ChopChopGame : MonoBehaviour, IPlaytesterGame, IPlaytesterLo
 	Point startPoint;
 	string startLocation;
 	AsyncOperationHandle<LocationSO> locationHandle;
+	bool unloading;
 
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
 	static void Boot()
@@ -84,7 +85,7 @@ public sealed class ChopChopGame : MonoBehaviour, IPlaytesterGame, IPlaytesterLo
 		startLocation = startPoint != null ? startPoint.location : "Beach";    // the game's own first location
 		UnityEngine.Random.InitState(seed);
 		deaths = 0;
-		wasDead = wasPaused = turning = false;
+		wasDead = wasPaused = turning = unloading = false;
 		Hold();
 		Go(Stage.Boot);
 	}
@@ -113,6 +114,13 @@ public sealed class ChopChopGame : MonoBehaviour, IPlaytesterGame, IPlaytesterLo
 				if (!locationHandle.IsDone || LoaderBusy) break;
 				if (locationHandle.Status != AsyncOperationStatus.Succeeded)
 					throw new InvalidOperationException($"could not load location '{startLocation}'");
+				// The game only ever moves on to another location: its loader cannot reload the open one, because it asks
+				// for the scene before the old copy is gone. So close that copy first and wait until it is.
+				if (Zone == startLocation && locationHandle.Result.sceneReference.OperationHandle.IsValid())
+				{
+					if (!unloading) { unloading = true; locationHandle.Result.sceneReference.UnLoadScene(); }
+					break;
+				}
 				var save = FindSaveSystem();
 				if (save != null) save.SetNewGameData();     // empty bag, quests at the start: what "New Game" does
 				var spawner = FindObjectOfType<SpawnSystem>();
@@ -133,6 +141,7 @@ public sealed class ChopChopGame : MonoBehaviour, IPlaytesterGame, IPlaytesterLo
 				break;
 
 			case Stage.Place:
+				Watch();    // the reload made a new player: let go of the old one's components
 				var damageable = player.GetComponent<Damageable>();
 				if (damageable != null) damageable.Revive();
 				if (startPoint != null) Teleport(startPoint.position, startPoint.yaw);

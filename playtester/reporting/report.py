@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -71,7 +72,8 @@ def write_run(rt, final: dict[str, Any]) -> dict[str, Any]:
         b["severity"] = SEVERITY.get(b["kind"], "low")
         b["reproduced"] = rt.verify(b, cfg) if hasattr(rt, "verify") else verify_repro(b, cfg, rt.env)
         b["seconds_to_find"] = round(rt.bug_times.get(sig, 0.0), 2)
-        safe = sig.replace(":", "_").replace(" ", "").replace("(", "").replace(")", "").replace(",", "-")
+        # error messages can hold characters Windows does not allow in file names, and can be long
+        safe = f"{len(bugs) + 1:02d}_" + re.sub(r"[^A-Za-z0-9_-]+", "_", sig.replace(" ", ""))[:70]
         b["clip"] = save_clip(rt.clips.get(sig, []), out / "clips" / f"{safe}.gif")
         b["replay_length"] = len(b["replay"]["actions"])
         bugs.append(b)

@@ -69,3 +69,16 @@ def test_falling_fast_is_not_a_physics_launch():
     state = {"x": 0, "y": 5, "z": 0, "grounded": False, "fps": 60}
     assert not OracleSuite3D().check(1, "forward", {**state, "vel": [0, -50, 3]})
     assert [f.kind for f in OracleSuite3D().check(1, "forward", {**state, "vel": [0, 40, 3]})] == ["physics"]
+
+
+def test_the_same_exception_in_two_places_is_two_bugs():
+    from playtester.oracles.rules3d import OracleSuite3D
+
+    null = "NullReferenceException: Object reference not set to an instance of an object"
+    state = {"x": 0, "y": 0, "z": 0, "fps": 60, "errors": [
+        f"{null} (at GameStateSO.AddAlertEnemy (UnityEngine.Transform enemy))",
+        f"{null} (at GameStateSO.RemoveAlertEnemy (UnityEngine.Transform enemy))",
+        f"{null} (at GameStateSO.AddAlertEnemy (UnityEngine.Transform enemy))"]}
+    found = OracleSuite3D().check(1, "noop", state)
+    assert len({f.signature for f in found}) == len(found) == 2
+    assert "GameStateSO.AddAlertEnemy" in found[0].title

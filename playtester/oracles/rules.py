@@ -6,6 +6,7 @@ state cannot show.
 """
 from __future__ import annotations
 
+import re
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
@@ -32,7 +33,9 @@ class Finding:
     @property
     def signature(self) -> str:
         """Used to deduplicate: same kind of bug in the same area is the same bug."""
-        if self.kind in ("softlock", "crash"):  # one softlock or error is one bug wherever it shows up
+        if self.kind == "crash":     # one error is one bug wherever it shows up; numbers in it may change
+            return "crash:" + re.sub(r"\d+", "#", self.title)
+        if self.kind == "softlock":  # so is one softlock
             return f"{self.kind}:{self.title[:48]}"
         zone_only = self.kind in {"performance", "out_of_bounds", "physics", "collision"} or (
             self.kind == "clipping" and self.zone != "inside_geometry")  # a named forbidden room is one bug

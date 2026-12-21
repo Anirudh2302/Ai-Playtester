@@ -14,6 +14,14 @@ from .rules import Finding
 MOVES = {"forward", "back", "left", "right", "sprint", "forward_jump"}
 
 
+def error_title(error: str) -> str:
+    """Name an error by where it happens. A real game can throw the same exception type from many places, and the
+    message alone ("Object reference not set to an instance of an object") cannot tell those bugs apart."""
+    message, _, where = str(error).partition(" (at ")
+    place = where.split("(")[0].split("[")[0].strip(" )")   # drop the argument list and the file offset
+    return f"Game error: {place + ': ' if place else ''}{message}"[:140]
+
+
 class OracleSuite3D:
     def __init__(self, fps_threshold: float = 30.0, fps_frames: int = 3, stuck_steps: int = 8,
                  max_speed: float = 25.0, death_window: int = 40):
@@ -38,8 +46,10 @@ class OracleSuite3D:
         self.hist.append((action, s))
 
         if s.get("crashed") or s.get("errors"):
-            msg = (s.get("errors") or ["game stopped responding"])[-1]
-            out.append(Finding("crash", f"Game error: {msg[:80]}", step, pos, zone, {"errors": s.get("errors", [])}))
+            errors = s.get("errors") or ["game stopped responding"]
+            for title in dict.fromkeys(error_title(e) for e in errors):   # one report per distinct error
+                out.append(Finding("crash", title, step, pos, zone,
+                                   {"errors": [e for e in errors if error_title(e) == title][:3]}))
 
         b = s.get("bounds")
         if b and not all(lo <= v <= hi for v, lo, hi in zip((x, y, z), b["min"], b["max"])):

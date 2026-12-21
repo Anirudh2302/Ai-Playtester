@@ -9,8 +9,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// Batch-mode build of Chop Chop with the playtester adapter:
-///   Unity.exe -batchmode -quit -projectPath UOP1_Project -executeMethod ChopChopBuild.Build -logFile build.log
+/// Command-line build of Chop Chop with the playtester adapter:
+///   Unity.exe -quit -projectPath UOP1_Project -executeMethod ChopChopBuild.Build -logFile build.log
 /// It first scans every location for start points (entrances, characters, items, cooking pots, critters), so nobody
 /// has to place them by hand.
 /// </summary>
@@ -24,6 +24,11 @@ public static class ChopChopBuild
 	public static void Build()
 	{
 		ScanLocations();
+		// The game is set to IL2CPP, which needs an extra Unity module; Mono ships with the editor.
+		PlayerSettings.SetScriptingBackend(BuildTargetGroup.Standalone, ScriptingImplementation.Mono2x);
+		// The project still points at its makers' Unity services: our test runs must not send them errors or statistics.
+		UnityEditor.CrashReporting.CrashReportingSettings.enabled = false;
+		UnityEditor.Analytics.AnalyticsSettings.enabled = false;
 		AddressableAssetSettings.BuildPlayerContent();
 		string exe = "Builds/Windows/ChopChop.exe";
 		Directory.CreateDirectory(Path.GetDirectoryName(exe));
@@ -46,6 +51,11 @@ public static class ChopChopBuild
 			if (location.StartsWith("_")) continue;
 			EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
 			Physics.SyncTransforms();
+			if (UnityEngine.Object.FindObjectOfType<SpawnSystem>() == null)    // Beach_Night only plays the ending
+			{
+				Debug.Log($"[ChopChopBuild] {location}: skipped, the game spawns no player here");
+				continue;
+			}
 			file.locations.Add(location);
 			var used = new HashSet<string>();
 			var points = new List<ChopChopGame.Point>();

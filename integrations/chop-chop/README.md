@@ -14,6 +14,7 @@ engine could add bugs that are ours, not the game's.
 ```powershell
 git clone --depth 1 https://github.com/UnityTechnologies/open-project-1 external\chop-chop
 .\integrations\chop-chop\install.ps1 -Game external\chop-chop
-& "C:\Program Files\Unity\Hub\Editor\2020.3.17f1\Editor\Unity.exe" -batchmode -quit -projectPath external\chop-chop\UOP1_Project -executeMethod ChopChopBuild.Build -logFile build.log
+& "C:\Program Files\Unity\Hub\Editor\2020.3.17f1\Editor\Unity.exe" -quit -projectPath external\chop-chop\UOP1_Project -executeMethod ChopChopBuild.Build -logFile build.log
+# Unity exits with 0 even when a build fails, so check that the log says "[ChopChopBuild] Succeeded".
 python scripts\check_integration.py --game external\chop-chop\UOP1_Project\Builds\Windows\ChopChop.exe
 ```
