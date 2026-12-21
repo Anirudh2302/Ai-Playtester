@@ -1,0 +1,8 @@
+setup,run,model,steps,seconds,llm_calls,coverage_cells,reports,real,false,replayed
+llm,first,ollama/qwen3-vl:4b-instruct,1000,533.5,127,217,4,3,1,3
+llm,0,ollama/qwen3-vl:4b-instruct,1000,412.8,131,223,4,3,1,4
+llm,1,ollama/qwen3-vl:4b-instruct,1000,424.9,133,209,5,3,2,5
+llm,2,ollama/qwen3-vl:4b-instruct,1000,419.5,131,222,4,3,1,3
+explorer,0,none,1000,127.0,0,221,1,1,0,0
+explorer,1,none,1000,74.4,0,242,0,0,0,0
+explorer,2,none,1000,100.4,0,111,1,1,0,1

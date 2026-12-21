@@ -224,3 +224,52 @@ What carried over cleanly:
 - the oracles;
 - the replay check (all but one or two reports per run replay);
 - the counterfactual vision check.
+
+## A real third-party game: Chop Chop (2026-12-21)
+
+Every test above uses games written for this project, with bugs planted on purpose. This one does not.
+[Chop Chop](https://github.com/UnityTechnologies/open-project-1) is Unity's open-source 3D action-adventure
+(Apache 2.0, Unity 2020.3, commit `608eac9`). No bug was planted and no game script was changed. The connector is in
+[`integrations/chop-chop`](../../integrations/chop-chop/README.md).
+
+**Setup.** Agent v7.2, with its decision-making unchanged, on 42 start points in 9 locations. Four LLM runs (one first
+run, then three) and three runs of the coverage explorer, 1,000 steps each. Before the first LLM run, the rule checks
+were changed in two ways after seeing this game: falling no longer counts as a physics launch, and errors are named by
+where they happen.
+
+There is no list of true bugs, so **recall cannot be measured**. Each report was judged by Claude from the clip, the
+log, the game's source and, for some, extra replays. The project's author has not independently reviewed the verdicts.
+
+| Setup | Runs | Reports | Real | False | Real reports confirmed by automatic replay | Seconds per run |
+|---|---|---|---|---|---|---|
+| LLM agent v7.2 | 4 | 17 | 12 | 5 | 11 of 12 | 413-534 |
+| Coverage explorer | 3 | 2 | 2 | 0 | 1 of 2 | 74-127 |
+
+Per-run rows: `chop_chop_runs.csv`. The same bug is counted once per run, so the 14 real reports are
+**4 different errors from 3 causes**:
+
+| Problem | Found by | Cause |
+|---|---|---|
+| `NullReferenceException` when an enemy notices the player, and another when it loses them | LLM agent, 4 of 4 runs | `GameStateSO` creates its enemy list in `Start()`, which Unity does not call on a ScriptableObject. The error comes before the switch to the Combat state, so that switch is never reached |
+| "Stop can only be called on an active agent that has been placed on a NavMesh" as Town Market loads | LLM agent, 4 of 4 runs | `StopAgentSO` does not check `isOnNavMesh`, although the game's other movement actions do. No visible effect was seen |
+| The player walks along the seabed off the Beach and falls forever, with no respawn | Explorer, 2 of 3 runs | The game's `FallCatcher` is placed only in Town Market. Only the Beach fall was observed; the other locations are untested |
+
+**What this shows**
+- The connector and the rule checks carry over to a game the project did not write, and they find real faults.
+- **The vision model did not find any of them.** It answered "explore" in all 173 decisions, so the redirect code
+  chose every probe. Its contribution was the survey of start points.
+- The first two problems had already appeared in the logs while the connector was being checked, so the LLM runs
+  rediscovered them. The endless fall was the only new find, and it came from the explorer without the model.
+- The LLM setup reached the enemy and Town Market errors because it starts at many places. The explorer always starts
+  on the Beach. The comparison is therefore of whole setups, not of the model alone.
+- All 5 false reports were "player is stuck": 2 were a drowned player waiting to respawn, and 3 were a player held
+  against a tree or rock by an attacking enemy. Four of the 5 also passed the replay check, so **replay confirms that
+  something repeats, not that it is a bug**.
+- `walk_into_walls` used about 40% of the steps, and no probe ran in the Forest.
+
+**Limits.** Few runs, one game, and combat, dialogue, cooking and quests were barely exercised. None of the three
+problems matches a title in the game's 31 open issues, but its closed issues were not checked, so they may have been
+reported before. Nothing has been reported to the game's makers.
+
+**Next.** Tell the agent when the player is dead, try walking out before reporting "stuck", limit repeats of one
+probe, spread probes over locations, and give the explorer several start points.
