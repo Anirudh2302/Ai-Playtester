@@ -211,6 +211,9 @@ Per-run rows: `benchmark3d_unity_map3.csv`.
 **Caveat.** In one run, the masked recheck that kept the noticeboard report said "missing texture on central
 object". That may describe the grey mask rather than the sign. The report was correct, but the check was weak there.
 
+**Correction (2026-12-22).** Maps 2 and 3 kept map 1's distances from start point to target, which helped this score. On
+an unseen map with new distances the same agent found 0.58. See the farm test at the end.
+
 **Reading.** The honest generalisation number for the frozen agent is about **0.83 recall on an unseen map, with
 no false reports**. It is about 6 to 10 times the baselines, below the 1.0 that was tuned on map 1, and well above
 v6's 0.28 on its first unseen map.
@@ -342,4 +345,110 @@ contribution is seeing the missing texture, found in 11 of 12 seeded v8.4 runs. 
 - Falls that need a long walk. No setup with the model found either endless fall.
 - The replay check does not look at errors raised while a place is loading, so some real errors stay unconfirmed.
 
-**Next.** Freeze v8.4 and test it on a map or game it has never seen.
+**Next.** Freeze v8.4 and test it on a map or game it has never seen: done in the next section.
+
+## Held-out test of v8.4: the farm (planned 2026-12-22, before any run)
+
+This plan was committed before the agent played the new map. Results go below it.
+
+**A weakness in the earlier maps.** While drawing this map I measured how far each start point stands from the thing
+it faces. On maps 1, 2 and 3 the nine distances measured are identical: 12 m to the hole, 1.5 m to the building without
+colliders, 3 m to the corner, 3 m to the water, 13 m to the invisible wall, 1.5 m to the crate, 2 m to the machine,
+6.5 m to the door and 4 m to the coin. The agent's tests are fixed walks whose lengths were written on map 1. So maps 2
+and 3 were new in layout, names and headings, but **not in distance**, and v7.2's 0.833 on map 3 had that help.
+
+**The new map.** A farm of 140 x 140 m, designed after v8.4 was merged (`71fb6df`): fields instead of streets, 15 start
+points instead of 12, five of them facing their target diagonally, and three places with nothing wrong (a stable, a log pile
+and compost bays). It has the same 12 bug types. It comes in two versions that differ only in their start points:
+
+| Version | Start points | What it tests |
+|---|---|---|
+| **Map 4** (`-level 4`) | The distances as first drawn, before they were compared with the agent's walks: 2 to 18 m | A new place with new distances. **This is the main result** |
+| Map 5 (`-level 5`) | Moved along their own heading to the distances of maps 1-3 | A new place only, comparable with map 3 |
+
+**Rules**
+- The agent is v8.4 as merged. No change to the agent, probes, prompts or rule checks until every run below is done.
+- 600 steps per run, `qwen3-vl:4b-instruct`, random seeds 0 to 4, 12 bugs on.
+- Five runs on each version for v8.4, for the v8.4 menu with random picks, and for v7.2 (commit `96271d5`).
+- Five runs on map 4 for the random player, the explorer and `explorer_spread`.
+- Five runs of v8.4 on each version with no bugs, where every report is false.
+- Every run counts. A run that crashes for a technical reason is repeated with the same seed, and that is reported.
+- The map may only change if `check_game3d.py` shows that a planted bug cannot be triggered, before any agent run.
+
+**Expected.** Map 4 should score clearly below map 5, because several targets are further away than the matching test
+walks (for example 8.5 m to the barn, and `walk_into_walls` starts with about 5 m).
+
+**Limits known in advance.** The map was designed by Claude, which also wrote the agent, and the start points still
+face their target. The bug types are the ones the agent was built around.
+
+### Results (2026-12-22)
+
+All 55 planned runs finished. None failed, none was repeated, and nothing in the agent or the maps was changed.
+Both farm maps passed 31 of 31 game checks on the Unity build first.
+
+![Recall on the farm by setup](farm_recall.png)
+
+| Setup (5 runs each) | **Map 4, new distances** | Map 5, distances of maps 1-3 | Range, map 4 | Range, map 5 |
+|---|---|---|---|---|
+| Random | 0.083 | – | 0.08-0.08 | – |
+| Explorer | 0.083 | – | 0.00-0.17 | – |
+| `explorer_spread` | 0.167 | – | 0.08-0.25 | – |
+| LLM agent v7.2 | 0.583 | 0.833 | 0.50-0.67 | 0.75-0.92 |
+| v8.4 menu, random picks | 0.750 | 0.800 | 0.67-0.83 | 0.67-0.92 |
+| **LLM agent v8.4** | **0.767** | 0.733 | 0.67-0.83 | 0.58-0.83 |
+
+Every report in the seeded runs matched a planted bug, and replay confirmed 280 of the 310 filed by the model setups.
+The 10 clean runs of v8.4 filed **no reports**. Per-run rows: `benchmark3d_unity_farm.csv`.
+
+**The number to quote is 0.77 recall on an unseen map, with no false reports.** Three things go with it:
+
+1. **The old 0.833 depended on distance.** v7.2 scores 0.833 again on a new place when the start points stand where
+   they did on maps 1-3, and 0.583 when they do not.
+2. **v8.4 beats v7.2 on map 4 only.** There it found 46 of 60 bugs against 35, and an exact
+   permutation test on the five runs gives p = 0.016. On map 5 it found 44 against 50 (p = 0.21). Its 0.917 on the
+   three maps it was tuned on fell to 0.75 over the two farm maps.
+3. **The model's picks add nothing measurable.** Random picks from the same menu found 93 of 120 bugs over both maps,
+   and the model's picks 90.
+
+**The prediction was half right.** v7.2 did score clearly lower on map 4. v8.4 did not.
+
+### Why bugs were missed (worked out after the runs)
+
+**Fixed walks are too short.** Each test was replayed from its own start point in the Python mock. On maps 1, 2, 3 and
+5 all nine reach their bug. On map 4 four of them cannot: the orchard sweep, the barn wall test, the woodshed corner
+test and the lake death test. The Unity runs agree. On map 4 the first three ran at the right place 32 times across the
+three model setups and found nothing. The barn is 8.5 m away, 16 to 18 steps, and `walk_into_walls` turns around after 10.
+
+Bugs 2, 3 and 4 show the cost for every version. Out of 15 chances, v7.2 found them 14 times on map 5 and never on map
+4, v8.4 9 times and 3 times, and random picks 9 times and once. v8.4 made up for it on map 4 with the machine and door
+bugs (9 of 10, against 2 of 10 on map 5), which distance does not explain. So its two totals look alike partly by luck.
+
+**What v8.4 finds by breadth.** It tries many tests at many places, so bugs turn up in tests that were not meant for
+them. On map 4 the sweep found the barn in 2 of 5 runs, other walks at the well found the coin in 4 of 5, and the
+respawn bug always came from some other death. This is probably why v8.4 and random picks hold up better on map 4 than
+v7.2, which repeats a few tests.
+
+**Where the model chose badly.** On map 5 it never tried the double-use test at the fuel pump, so it missed that crash
+in 5 of 5 runs. Random picks and v7.2 found it every time. Why it skipped the pump there and not on map 4 is not known.
+
+| Bug (finds in 5 runs) | v8.4, map 4 | Random picks, map 4 | v7.2, map 4 | v8.4, map 5 | Random picks, map 5 | v7.2, map 5 |
+|---|---|---|---|---|---|---|
+| 1 hole | 4 | 5 | 5 | 5 | 4 | 5 |
+| 2 invisible wall | 1 | 1 | 0 | 3 | 2 | 5 |
+| 3 building without colliders | 2 | 0 | 0 | 5 | 5 | 5 |
+| 4 corner trap | 0 | 0 | 0 | 1 | 2 | 4 |
+| 5 physics launch | 5 | 5 | 4 | 4 | 4 | 5 |
+| 6 input lock | 5 | 5 | 5 | 5 | 5 | 5 |
+| 7 machine crash | 4 | 5 | 5 | 0 | 5 | 5 |
+| 8 frame drop | 5 | 5 | 5 | 5 | 5 | 5 |
+| 9 missing texture | 5 | 5 | 5 | 5 | 5 | 5 |
+| 10 door without key | 5 | 4 | 1 | 2 | 2 | 0 |
+| 11 respawn under the map | 5 | 5 | 5 | 5 | 5 | 5 |
+| 12 coin not counted | 5 | 5 | 0 | 4 | 4 | 1 |
+
+**Small print.** Six runs ended slightly over 600 steps (601 to 638) because the last test was allowed to finish, and
+two of the v8.4 decisions fell back to the scheduler. The limits listed in the plan still apply: Claude wrote both the
+agent and the map, the start points face their targets, and the bug types are the ones the agent was built around.
+
+**Next.** Make the tests walk until they reach what they are looking at, instead of a fixed number of steps. The farm
+then becomes a development map, so the change needs another unseen map or game to be scored fairly.

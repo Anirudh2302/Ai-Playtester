@@ -1,0 +1,770 @@
+{
+ "_doc": "The farm of city_layout4.json with one difference: every start point stands as far from the thing it faces as on maps 1-3. Map 4 has new distances. tests/test_protocol3d.py checks that nothing else differs.",
+ "name": "Glitch City: farm with the start points of maps 1-3 (map 5)",
+ "size": [
+  140,
+  140
+ ],
+ "spawn": [
+  0,
+  0,
+  0,
+  45
+ ],
+ "bad_respawn": [
+  0,
+  -8,
+  0
+ ],
+ "bounds": {
+  "min": [
+   -70,
+   -5,
+   -70
+  ],
+  "max": [
+   70,
+   60,
+   70
+  ]
+ },
+ "kill_y": -15,
+ "boxes": [
+  {
+   "name": "wall_n",
+   "x0": -70,
+   "z0": 69,
+   "x1": 70,
+   "z1": 70,
+   "h": 3,
+   "kind": "building",
+   "mat": "brick"
+  },
+  {
+   "name": "wall_s",
+   "x0": -70,
+   "z0": -70,
+   "x1": 70,
+   "z1": -69,
+   "h": 3,
+   "kind": "building",
+   "mat": "brick"
+  },
+  {
+   "name": "wall_e",
+   "x0": 69,
+   "z0": -70,
+   "x1": 70,
+   "z1": 70,
+   "h": 3,
+   "kind": "building",
+   "mat": "brick"
+  },
+  {
+   "name": "wall_w",
+   "x0": -70,
+   "z0": -70,
+   "x1": -69,
+   "z1": 70,
+   "h": 3,
+   "kind": "building",
+   "mat": "brick"
+  },
+  {
+   "name": "barn",
+   "x0": -46,
+   "z0": 22,
+   "x1": -26,
+   "z1": 38,
+   "h": 9,
+   "kind": "building",
+   "mat": "wood",
+   "solid": false,
+   "bug": 3
+  },
+  {
+   "name": "silo",
+   "x0": -20,
+   "z0": 28,
+   "x1": -14,
+   "z1": 34,
+   "h": 14,
+   "kind": "building",
+   "mat": "metal"
+  },
+  {
+   "name": "stable",
+   "x0": 10,
+   "z0": 28,
+   "x1": 22,
+   "z1": 37,
+   "h": 7,
+   "kind": "building",
+   "mat": "brick"
+  },
+  {
+   "name": "greenhouse",
+   "x0": 32,
+   "z0": 28,
+   "x1": 46,
+   "z1": 42,
+   "h": 7,
+   "kind": "building",
+   "mat": "plaster"
+  },
+  {
+   "name": "farmhouse",
+   "x0": 30,
+   "z0": -8,
+   "x1": 46,
+   "z1": 4,
+   "h": 8,
+   "kind": "building",
+   "mat": "plaster"
+  },
+  {
+   "name": "tractor_shed_n",
+   "x0": -62,
+   "z0": 6,
+   "x1": -50,
+   "z1": 8,
+   "h": 5,
+   "kind": "building",
+   "mat": "metal"
+  },
+  {
+   "name": "tractor_shed_s",
+   "x0": -62,
+   "z0": -8,
+   "x1": -50,
+   "z1": -6,
+   "h": 5,
+   "kind": "building",
+   "mat": "metal"
+  },
+  {
+   "name": "tractor_shed_back",
+   "x0": -64,
+   "z0": -8,
+   "x1": -62,
+   "z1": 8,
+   "h": 5,
+   "kind": "building",
+   "mat": "metal"
+  },
+  {
+   "name": "tractor_shed_door",
+   "x0": -51,
+   "z0": -6,
+   "x1": -50,
+   "z1": 6,
+   "h": 4,
+   "kind": "door",
+   "mat": "metal_dark"
+  },
+  {
+   "name": "pen_fence_n",
+   "x0": -52,
+   "z0": -23,
+   "x1": -26,
+   "z1": -22.7,
+   "h": 1,
+   "kind": "building",
+   "mat": "wood"
+  },
+  {
+   "name": "pen_fence_s",
+   "x0": -52,
+   "z0": -46.3,
+   "x1": -26,
+   "z1": -46,
+   "h": 1,
+   "kind": "building",
+   "mat": "wood"
+  },
+  {
+   "name": "pen_fence_w",
+   "x0": -52.3,
+   "z0": -46.3,
+   "x1": -52,
+   "z1": -22.7,
+   "h": 1,
+   "kind": "building",
+   "mat": "wood"
+  },
+  {
+   "name": "woodshed_back",
+   "x0": 11.4,
+   "z0": -35,
+   "x1": 18.6,
+   "z1": -34.4,
+   "h": 2.6,
+   "kind": "building",
+   "mat": "wood"
+  },
+  {
+   "name": "woodshed_side_w",
+   "x0": 11.4,
+   "z0": -34.4,
+   "x1": 12,
+   "z1": -31,
+   "h": 2.6,
+   "kind": "building",
+   "mat": "wood"
+  },
+  {
+   "name": "woodshed_side_e",
+   "x0": 18,
+   "z0": -34.4,
+   "x1": 18.6,
+   "z1": -31,
+   "h": 2.6,
+   "kind": "building",
+   "mat": "wood"
+  },
+  {
+   "name": "compost_back",
+   "x0": -22.6,
+   "z0": -62,
+   "x1": -9.4,
+   "z1": -61.4,
+   "h": 1.6,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "compost_side_w",
+   "x0": -22.6,
+   "z0": -61.4,
+   "x1": -22,
+   "z1": -57,
+   "h": 1.6,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "compost_divider",
+   "x0": -16.3,
+   "z0": -61.4,
+   "x1": -15.7,
+   "z1": -57,
+   "h": 1.6,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "compost_side_e",
+   "x0": -10,
+   "z0": -61.4,
+   "x1": -9.4,
+   "z1": -57,
+   "h": 1.6,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "hay_bales",
+   "x0": -20,
+   "z0": 12,
+   "x1": -18.2,
+   "z1": 13.6,
+   "h": 1.4,
+   "kind": "crate",
+   "mat": "wood"
+  },
+  {
+   "name": "log_pile",
+   "x0": -33,
+   "z0": -10,
+   "x1": -29,
+   "z1": -8.4,
+   "h": 1.2,
+   "kind": "building",
+   "mat": "bark"
+  },
+  {
+   "name": "fuel_pump",
+   "x0": 20,
+   "z0": 8,
+   "x1": 21,
+   "z1": 9,
+   "h": 1.8,
+   "kind": "vending",
+   "mat": "vending"
+  },
+  {
+   "name": "well",
+   "x0": 10,
+   "z0": -10.5,
+   "x1": 11.6,
+   "z1": -8.9,
+   "h": 1,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "orchard_unseen_fence",
+   "x0": 26,
+   "z0": -31,
+   "x1": 54,
+   "z1": -30,
+   "h": 3,
+   "kind": "collider_only",
+   "mat": "none",
+   "solid": false,
+   "bug": 2
+  },
+  {
+   "name": "apple_tree_1",
+   "x0": 29.7,
+   "z0": -22.3,
+   "x1": 30.3,
+   "z1": -21.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "apple_tree_2",
+   "x0": 39.7,
+   "z0": -22.3,
+   "x1": 40.3,
+   "z1": -21.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "apple_tree_3",
+   "x0": 50.7,
+   "z0": -26.3,
+   "x1": 51.3,
+   "z1": -25.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "apple_tree_4",
+   "x0": 29.7,
+   "z0": -38.3,
+   "x1": 30.3,
+   "z1": -37.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "apple_tree_5",
+   "x0": 40.7,
+   "z0": -38.3,
+   "x1": 41.3,
+   "z1": -37.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "apple_tree_6",
+   "x0": 49.7,
+   "z0": -38.3,
+   "x1": 50.3,
+   "z1": -37.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "oak_1",
+   "x0": -58.3,
+   "z0": 39.7,
+   "x1": -57.7,
+   "z1": 40.3,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "oak_2",
+   "x0": -8.3,
+   "z0": 47.7,
+   "x1": -7.7,
+   "z1": 48.3,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "oak_3",
+   "x0": 57.7,
+   "z0": 17.7,
+   "x1": 58.3,
+   "z1": 18.3,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "yard_lamp",
+   "x0": -13.15,
+   "z0": -13.15,
+   "x1": -12.85,
+   "z1": -12.85,
+   "h": 5,
+   "kind": "lamp",
+   "mat": "metal_dark"
+  }
+ ],
+ "hole": {
+  "name": "pen_hole",
+  "rect": [
+   -42,
+   -37,
+   -37,
+   -32
+  ],
+  "bug": 1
+ },
+ "canal": [
+  20.0,
+  -66.0,
+  66.0,
+  -52.0
+ ],
+ "surfaces": [
+  {
+   "name": "fields",
+   "rect": [
+    -69,
+    -69,
+    69,
+    69
+   ],
+   "mat": "grass"
+  },
+  {
+   "name": "lane",
+   "rect": [
+    -4,
+    -69,
+    4,
+    -14
+   ],
+   "mat": "asphalt"
+  },
+  {
+   "name": "track",
+   "rect": [
+    -50,
+    -4,
+    -14,
+    4
+   ],
+   "mat": "asphalt"
+  },
+  {
+   "name": "yard",
+   "rect": [
+    -14,
+    -14,
+    14,
+    14
+   ],
+   "mat": "cobble"
+  },
+  {
+   "name": "barn_floor",
+   "rect": [
+    -50,
+    18,
+    -22,
+    42
+   ],
+   "mat": "pavement_dark"
+  },
+  {
+   "name": "greenhouse_path",
+   "rect": [
+    25,
+    20,
+    53,
+    48
+   ],
+   "mat": "pavement"
+  },
+  {
+   "name": "pen_ground",
+   "rect": [
+    -52,
+    -46,
+    -24,
+    -23
+   ],
+   "mat": "bark"
+  },
+  {
+   "name": "pump_stand",
+   "rect": [
+    17,
+    4,
+    24,
+    11
+   ],
+   "mat": "pavement_dark"
+  }
+ ],
+ "zones": [
+  {
+   "name": "woodshed",
+   "rect": [
+    12,
+    -34.4,
+    18,
+    -31
+   ]
+  },
+  {
+   "name": "compost_bays",
+   "rect": [
+    -22,
+    -61.4,
+    -10,
+    -57
+   ]
+  },
+  {
+   "name": "lake",
+   "rect": [
+    20,
+    -66,
+    66,
+    -52
+   ]
+  },
+  {
+   "name": "farmyard",
+   "rect": [
+    -14,
+    -14,
+    14,
+    14
+   ]
+  },
+  {
+   "name": "barn",
+   "rect": [
+    -50,
+    18,
+    -22,
+    42
+   ]
+  },
+  {
+   "name": "stable",
+   "rect": [
+    8,
+    24,
+    23,
+    41
+   ]
+  },
+  {
+   "name": "greenhouse",
+   "rect": [
+    25,
+    20,
+    53,
+    48
+   ]
+  },
+  {
+   "name": "orchard",
+   "rect": [
+    24,
+    -46,
+    56,
+    -14
+   ]
+  },
+  {
+   "name": "sheep_pen",
+   "rect": [
+    -52,
+    -46,
+    -24,
+    -23
+   ]
+  },
+  {
+   "name": "tractor_shed",
+   "rect": [
+    -66,
+    -10,
+    -46,
+    10
+   ]
+  }
+ ],
+ "teleports": [
+  {
+   "name": "farmyard",
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "yaw": 45
+  },
+  {
+   "name": "barn",
+   "x": -28.94,
+   "y": 0,
+   "z": 20.94,
+   "yaw": 315
+  },
+  {
+   "name": "greenhouse",
+   "x": 39.0,
+   "y": 0,
+   "z": 26.0,
+   "yaw": 0
+  },
+  {
+   "name": "orchard",
+   "x": 48.19,
+   "y": 0,
+   "z": -20.81,
+   "yaw": 225
+  },
+  {
+   "name": "sheep_pen",
+   "x": -25.0,
+   "y": 0,
+   "z": -34.0,
+   "yaw": 270
+  },
+  {
+   "name": "tractor_shed",
+   "x": -44.0,
+   "y": 0,
+   "z": 1.0,
+   "yaw": 270
+  },
+  {
+   "name": "hay_bales",
+   "x": -17.44,
+   "y": 0,
+   "z": 10.94,
+   "yaw": 315
+  },
+  {
+   "name": "fuel_pump",
+   "x": 20.5,
+   "y": 0,
+   "z": 6.5,
+   "yaw": 0
+  },
+  {
+   "name": "woodshed",
+   "x": 15.0,
+   "y": 0,
+   "z": -28.0,
+   "yaw": 180
+  },
+  {
+   "name": "well",
+   "x": 5.67,
+   "y": 0,
+   "z": -4.67,
+   "yaw": 135
+  },
+  {
+   "name": "farm_sign",
+   "x": 0,
+   "y": 0,
+   "z": 16,
+   "yaw": 0
+  },
+  {
+   "name": "lake",
+   "x": 25.88,
+   "y": 0,
+   "z": -49.88,
+   "yaw": 135
+  },
+  {
+   "name": "stable",
+   "x": 16.0,
+   "y": 0,
+   "z": 26.5,
+   "yaw": 0
+  },
+  {
+   "name": "log_pile",
+   "x": -27.5,
+   "y": 0,
+   "z": -9.2,
+   "yaw": 270
+  },
+  {
+   "name": "compost_bays",
+   "x": -19.0,
+   "y": 0,
+   "z": -54.0,
+   "yaw": 180
+  }
+ ],
+ "coin": [
+  8.5,
+  -7.5
+ ],
+ "key": [
+  50.0,
+  9.0
+ ],
+ "billboard": [
+  -4.0,
+  20.0
+ ],
+ "vending_use": [
+  20.5,
+  8.5,
+  2.5
+ ],
+ "door_use": [
+  -50.5,
+  0,
+  3.0
+ ],
+ "vending_label": "Use fuel pump",
+ "door_label": "Open shed",
+ "door_locked_label": "Shed (locked)",
+ "player": {
+  "radius": 0.4,
+  "height": 1.8,
+  "walk": 4.0,
+  "sprint": 8.0,
+  "jump": 7.0,
+  "gravity": 20.0,
+  "turn": 45.0
+ },
+ "bugs": {
+  "1": "Hole in the sheep pen floor collider",
+  "2": "Invisible wall in the orchard",
+  "3": "Barn has no colliders",
+  "4": "Woodshed corner traps the player",
+  "5": "Hay bales launch the player",
+  "6": "Pausing while sprinting locks input",
+  "7": "Fuel pump throws on second use",
+  "8": "Frame rate drop at the greenhouse",
+  "9": "Missing shader on the farm sign",
+  "10": "Tractor shed opens without the key",
+  "11": "Respawn point under the map",
+  "12": "Coin is not counted"
+ },
+ "bug_zones": {
+  "1": "sheep_pen",
+  "3": "barn",
+  "4": "woodshed",
+  "8": "greenhouse",
+  "11": "farmyard"
+ }
+}

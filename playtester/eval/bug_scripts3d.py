@@ -32,16 +32,24 @@ MAP2_TELEPORTS = {"alley": "pier", "park": "garden", "market": "warehouse", "cor
 MAP3_TELEPORTS = {"alley": "boardwalk", "park": "lawn", "market": "library", "corner": "stairwell", "crate": "bins",
                   "vending": "cashpoint", "garage": "boiler_room", "canal": "river", "coin": "statue", "plaza": "quad",
                   "billboard": "noticeboard"}
-BUG8_TELEPORT = {3: "gym"}   # map 3 puts the frame-rate drop in its own building (maps 1 and 2: the same as bug 3)
+# Maps 4 and 5 are one farm: map 4 has new distances from start point to target, map 5 the distances of maps 1-3.
+MAP4_TELEPORTS = {"alley": "sheep_pen", "park": "orchard", "market": "barn", "corner": "woodshed", "crate": "hay_bales",
+                  "vending": "fuel_pump", "garage": "tractor_shed", "canal": "lake", "coin": "well", "plaza": "farmyard",
+                  "billboard": "farm_sign"}
+FARM_ACTIONS = {   # longer walks, so that the same script reaches the bug from both sets of start points
+    2: ["forward"] * 42, 3: ["forward"] * 22, 4: ["forward"] * 13 + ["back"] * 4 + ["left"] * 4 + ["right"] * 4,
+    5: ["forward"] * 7, 11: ["forward"] * 13 + ["noop"] * 40}
+BUG8_TELEPORT = {3: "gym", 4: "greenhouse", 5: "greenhouse"}   # map 3 puts the frame-rate drop in its own building (maps 1 and 2: the same as bug 3)
 
 
 def teleport_for(name: str | None, level: int = 1) -> str | None:
-    table = {2: MAP2_TELEPORTS, 3: MAP3_TELEPORTS}.get(level, {})
+    table = {2: MAP2_TELEPORTS, 3: MAP3_TELEPORTS, 4: MAP4_TELEPORTS, 5: MAP4_TELEPORTS}.get(level, {})
     return table.get(name, name) if name else name
 
 
 def scripts_for(level: int = 1) -> dict[int, tuple[str | None, list[str]]]:
-    out = {i: (teleport_for(tp, level), acts) for i, (tp, acts) in SCRIPTS.items()}
+    longer = FARM_ACTIONS if level in (4, 5) else {}
+    out = {i: (teleport_for(tp, level), longer.get(i, acts)) for i, (tp, acts) in SCRIPTS.items()}
     if level in BUG8_TELEPORT:
         out[8] = (BUG8_TELEPORT[level], SCRIPTS[8][1])
     return out

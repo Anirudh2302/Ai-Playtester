@@ -48,6 +48,7 @@ namespace GlitchCity
         public readonly Dictionary<int, string> bugZones = new Dictionary<int, string>();   // bug id -> zone it lives in
         public int level = 1;
         public string mapName = "";
+        public string vendingLabel, doorLabel, doorLockedLabel;   // the on-screen "use" prompts
         public GroundRect hole, canal;
         public Vector2 coin, key, billboard, size;
         public Vector3 vendingUse, doorUse, badRespawn, boundsMin, boundsMax;   // *Use: x, z, radius
@@ -55,7 +56,7 @@ namespace GlitchCity
         public float killY;
         public float radius, height, walk, sprint, jump, gravity, turn;
 
-        /// <summary>Map 1 is Resources/city_layout.json; map N (2 = the held-out harbour district) is city_layoutN.json.</summary>
+        /// <summary>Map 1 is Resources/city_layout.json; map N is city_layoutN.json (2 harbour, 3 campus, 4 and 5 farm).</summary>
         public static CityLayout Load(int level = 1)
         {
             string file = level <= 1 ? "city_layout" : "city_layout" + level;
@@ -98,6 +99,9 @@ namespace GlitchCity
             L.size = V2(MiniJson.GetList(root, "size"));
             L.vendingUse = V3(MiniJson.GetList(root, "vending_use"));
             L.doorUse = V3(MiniJson.GetList(root, "door_use"));
+            L.vendingLabel = MiniJson.GetString(root, "vending_label", "Use vending machine");
+            L.doorLabel = MiniJson.GetString(root, "door_label", "Open garage door");
+            L.doorLockedLabel = MiniJson.GetString(root, "door_locked_label", "Garage door (locked)");
             L.badRespawn = V3(MiniJson.GetList(root, "bad_respawn"));
             var sp = MiniJson.GetList(root, "spawn");
             L.spawn = new CityTeleport { name = "spawn", position = V3(sp), yaw = (float)MiniJson.ToDouble(sp[3]) };
