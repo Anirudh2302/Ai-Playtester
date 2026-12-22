@@ -9,31 +9,22 @@ collectible you can still see is simply not collected yet. Reply with ONE JSON o
 MISSION = ("Test every area of the map: buildings, open ground, tight corners, props, machines, doors, hazards and "
            "pickups. Run each QA probe once where it fits, then explore ground you have not visited.")
 
-DECIDE = """Mission: {mission}
-Step {step} of {max_steps}. Debug state: {state}
-Points of interest you can teleport to: {teleports}
-What your survey saw at each, and the probes that fit there: {survey}
-Map of visited ground around you (2 m cells, north up; @ you, + visited, # could not reach, . unknown):
-{minimap}
-Least explored direction: {frontier}. Decisions in a row with no new ground or bugs: {stall}
-QA probes not tried yet: {probes_todo}
-Recent subgoals: {recent}
-Lessons so far: {reflections}
+CHOOSE = """Mission: {mission}
+Step {step} of {max_steps}. Tests run so far, per area: {areas}
+Recent tests and what came of them: {recent}
 Bugs already found: {bugs}
+Lessons so far: {reflections}
 
-Reply with JSON:
-{{"subgoal": "...", "reasoning": "one sentence", "anomalies": ["rendering bug you can SEE in the screenshot, if any; usually none"],
-  "tool": one of
-    {{"name": "explore", "steps": 20}}                         walk toward unexplored ground
-    {{"name": "probe", "test": "<probe>", "at": "<point of interest>"}}   run a QA probe there
-    {{"name": "go_to", "at": "<point of interest>"}}            teleport there and look around
-  or instead of "tool": "plan": [{{"action": "forward|back|left|right|turn_left|turn_right|jump|forward_jump|sprint|interact|pause|noop", "repeat": 1-8}}] (at most {max_actions} actions)}}
-Probes: {probe_help}"""
+Choose the ONE test below that is most likely to find a NEW bug now. Compare what you saw at each place with what the
+test needs, and prefer areas that have had little testing.
+{options}
 
-REFLECT = """You made no progress for {stall} decisions. Mission: {mission}. State: {state}.
-Recent subgoals: {recent}. Untried probes: {probes_todo}.
-Write a short reflection: what went wrong and what to try next.
-Reply with JSON: {{"reflection": "...", "new_subgoal": "...", "tool": {{"name": "probe", "test": "...", "at": "..."}}}}"""
+Reply with JSON: {{"why": "one sentence comparing your choice with another option", "choice": <number of the test>}}"""
+
+REFLECT = """The last {stall} tests found no new ground and no bugs. Mission: {mission}.
+Recent tests: {recent}.
+Write one short lesson: what has not worked and what kind of test or place to prefer next.
+Reply with JSON: {{"reflection": "..."}}"""
 
 INSPECT = """This is one view from a 3D game (view {view} of 4 while turning a full circle). The figure in the middle is
 the player. Area: {zone}.
@@ -44,9 +35,16 @@ Reply with JSON: {{"bugs": [{{"what": "short description", "category": "missing_
 
 
 SURVEY = """Survey before testing. You are standing at the point of interest "{place}" in a 3D game; the screenshot shows
-what is in front of you. The blue capsule in the middle is the player character: it is never a pickup or a prop.
+what is in front of you. The figure in the middle (a person, an animal or a plain capsule) is the player character:
+it is never a pickup or a prop.
 Which of these QA probes fit here? Each one is listed with what you would see where it fits; the place's name
 can also hint at what is here.
 {probe_help}
 Reply with JSON: {{"sees": "a few words on what is in front of you", "fits": ["<probe name>", ...]}}
 List at most 3 probes, best first, or [] if none fits."""
+
+PLACE = """You are planning a test in a 3D game. The test needs {looks_like}.
+These are the places you visited, with what you saw there (the blue capsule or figure is only the player):
+{places}
+Which place most likely has it nearby? Use the place's name as well as what you saw: one view does not show everything.
+Reply with JSON: {{"why": "a few words", "choice": <number of the place>}}"""

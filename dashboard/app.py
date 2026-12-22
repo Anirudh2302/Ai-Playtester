@@ -93,15 +93,17 @@ with detail:
         st.subheader("Agent decisions")
         dec = run.get("decisions") or []
         if dec:
-            st.dataframe(pd.DataFrame(dec)[["step", "subgoal", "tool", "reasoning", "new_cells", "new_bugs"]],
+            st.dataframe(pd.DataFrame(dec).reindex(columns=["step", "subgoal", "tool", "probe", "chosen_by", "reasoning", "new_cells",
+                                                                 "new_bugs"]).dropna(axis=1, how="all"),
                          hide_index=True, use_container_width=True, height=420)
         for r in run.get("reflections", [])[-5:]:
             st.info(r)
 
 with bench:
-    st.markdown("12 seeded bugs, 3 runs x 1000 steps per setup. Recall = share of seeded bugs found; "
+    st.markdown("12 seeded bugs, 3 runs per setup, 1000 steps (2D) or 600 steps (3D). Recall = share of seeded bugs found; "
                 "precision = share of reports that are real seeded bugs. Details: `docs/evaluation/README.md`.")
-    TITLES = {"benchmark_unity_v2": "Level 1 (trained and tuned on), 12 seeded bugs",
+    TITLES = {"benchmark3d_unity_v84": "3D: agent v8.4 on all three maps (tuned on them); llm_random = random picks, llm-clean = no bugs",
+              "benchmark_unity_v2": "Level 1 (trained and tuned on), 12 seeded bugs",
               "benchmark_unity_level2": "Level 2 (held out: never trained or tuned on), 12 seeded bugs",
               "benchmark_unity_v3_level1": "Level 1 rerun with the replay check",
               "benchmark3d_unity_v6": "3D: Glitch City (Unity, URP), 12 seeded 3D bugs, final agent",
@@ -120,6 +122,8 @@ with bench:
         st.info("Run `python scripts/benchmark.py` to produce results/benchmark.csv.")
     for c in csvs:
         b = pd.read_csv(c)
+        if "game" in b and b["game"].nunique() > 1:      # one file with several maps: keep them apart
+            b["setup"] = b["setup"] + " · " + b["game"]
         st.subheader(TITLES.get(c.stem, c.stem))
         coverage = "coverage_tiles" if "coverage_tiles" in b else "coverage_cells"
         cols = {"recall": ("recall", "mean"), "recall_sd": ("recall", "std"), "precision": ("precision", "mean"),

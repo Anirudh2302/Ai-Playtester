@@ -260,6 +260,8 @@ public sealed class ChopChopGame : MonoBehaviour, IPlaytesterGame, IPlaytesterLo
 		s["mode"] = mode.ToString();
 		s["paused"] = !Playable(mode) || InCutscene;    // walking is not expected to work in menus and dialogues
 		s["deaths"] = deaths;
+		var health = player != null ? player.GetComponent<Damageable>() : null;
+		s["dead"] = health != null && health.IsDead;
 		s["crashed"] = false;
 		if (player == null)    // the agent walked the pause menu back to the main menu: no player exists there
 		{

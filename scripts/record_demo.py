@@ -62,7 +62,7 @@ class TimelineLLM:
     """The model client, logging what each call was for and what the model answered."""
 
     def __init__(self, llm):
-        self._llm = llm
+        self._llm, self._last = llm, ""
 
     def __getattr__(self, name):
         return getattr(self._llm, name)
@@ -71,8 +71,12 @@ class TimelineLLM:
         t = time.time()
         out = self._llm.json_chat(system, user, images)
         kind = ("survey" if user.startswith("Survey") else "inspect" if user.startswith("This is one view")
-                else "reflect" if user.startswith("You made no progress") else "decide")
-        masked = bool(images) and images[0].getpixel((images[0].width // 2, int(images[0].height * 0.6))) == (128, 128, 128)
+                else "reflect" if user.startswith("The last ") else "decide")
+        masked = kind == "inspect" and user == self._last      # the same question again: the player is painted out
+        self._last = user
+        if kind == "decide" and isinstance(out, dict):     # turn the menu number into words for the video
+            picked = next((ln for ln in user.splitlines() if ln.startswith(f"{out.get('choice')}. ")), "")
+            out = {**out, "picked": picked.partition(". ")[2].partition(":")[0]}
         extra = {"place": user.split('"')[1]} if kind == "survey" else {}
         log(call="llm", kind=kind, masked=masked, seconds=round(time.time() - t, 2), answer=out, **extra)
         return out

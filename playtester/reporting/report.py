@@ -70,6 +70,10 @@ def write_run(rt, final: dict[str, Any]) -> dict[str, Any]:
     for sig, b in rt.bugs.bugs.items():
         b = dict(b)
         b["severity"] = SEVERITY.get(b["kind"], "low")
+        if b["kind"] == "crash" and b["evidence"].get("game_stopped") is False:
+            b["severity"] = "high"      # an error in the log while the game kept running
+        if b["evidence"].get("only_jumping_helps"):
+            b["severity"] = "low"
         b["reproduced"] = rt.verify(b, cfg) if hasattr(rt, "verify") else verify_repro(b, cfg, rt.env)
         b["seconds_to_find"] = round(rt.bug_times.get(sig, 0.0), 2)
         # error messages can hold characters Windows does not allow in file names, and can be long
@@ -87,6 +91,8 @@ def write_run(rt, final: dict[str, Any]) -> dict[str, Any]:
         "coverage_tiles": rt.coverage.size, "levels_completed": rt.levels_completed,
         "bugs_found": len(bugs), "bugs_confirmed": sum(b["reproduced"] for b in bugs),
         "bugs_by_kind": {k: sum(b["kind"] == k for b in bugs) for k in SEVERITY if any(b["kind"] == k for b in bugs)},
+        "chosen_by_model": sum(e.get("chosen_by") == "model" for e in final.get("log", [])),
+        "dismissed": getattr(rt, "dismissed", []),
         "wall_seconds": round(time.time() - rt.t0, 1), "llm_usage": usage,
         "reflections": final.get("reflections", []),
     }

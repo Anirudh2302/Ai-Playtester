@@ -194,10 +194,10 @@ def feed_item(e: dict) -> tuple[str, tuple, str] | None:
         return f"SURVEY · {e.get('place')}", CYAN, (f"sees {sees}. " if sees else "") + f"-> {fits}"
     if k == "decide":
         tool = a.get("tool") if isinstance(a.get("tool"), dict) else {}
-        what = tool.get("name") or "plan"
+        what = tool.get("name") or a.get("picked") or "plan"
         if what == "probe":
             what = f"probe {tool.get('test')}" + (f" @ {tool['at']}" if tool.get("at") else "")
-        why = a.get("reasoning") or a.get("subgoal") or ""
+        why = a.get("why") or a.get("reasoning") or a.get("subgoal") or ""
         return "DECIDE", AMBER, f"{what}. {why}".strip()
     if k == "inspect":
         bugs = [b for b in (a.get("bugs") or []) if isinstance(b, dict) and (b.get("confidence") or 0) >= 0.6]

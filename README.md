@@ -61,30 +61,37 @@ built after it was frozen. No clean run (a build with every bug switched off) of
 the vision model, and 5 of the LLM agent's 17 reports were false. Details:
 [docs/evaluation](docs/evaluation/README.md#a-real-third-party-game-chop-chop-2026-12-21).
 
+**Agent v8.4 (current)** was built from those runs. The model now picks each test from a menu, and "stuck" is checked
+before it is reported. On Chop Chop, 0 of its 9 reports were false. On the three 3D maps it averages 0.92 recall
+(0.97, 0.83, 0.94), against 0.88 for v7.2. Those maps were used to tune it, so 0.83 above is still the held-out number.
+Its picks were not clearly better than random picks from the same menu. Details:
+[docs/evaluation](docs/evaluation/README.md#agent-v8-the-model-picks-its-tests-and-stuck-is-checked-2026-12-22).
+
 ## How it works
 
 ![System architecture](docs/report/architecture.png)
 
 ```mermaid
 flowchart LR
-  D["decide<br/>VLM reads the frame, state,<br/>frontier, untried probes"] --> A["act<br/>move, explore, probe,<br/>look around, reset"]
+  D["decide<br/>VLM picks the next test<br/>from a short menu"] --> A["act<br/>move, explore, probe,<br/>look around, reset"]
   A --> S["assess<br/>oracles every step,<br/>coverage, bug memory"]
   S -- progress --> D
-  S -- "4 stalled decisions" --> R["reflect<br/>write a lesson,<br/>run the next untried probe"] --> A
+  S -- "4 stalled decisions" --> R["reflect<br/>write a lesson"] --> D
   S -- "budget spent" --> E["report<br/>replay, clips, bugs.json"]
 ```
 
-1. **Decide.** The VLM sees the frame and a short state summary and answers in JSON: move, explore, run a named QA
-   probe at a named place, look around, or reset.
+1. **Decide.** In 3D, code offers a short menu of tests (a QA probe at a place, or exploring from a place) and the VLM
+   picks one. In 2D, the VLM sees the frame and a state summary and answers in JSON: move, explore, probe or reset.
 2. **Act.** Tools turn the choice into game steps: 10 QA probes (pause while moving, walk into walls, squeeze into
    corners, push props, interact twice, try a door without its key, die and respawn, collect and check the counter,
    sweep open ground, look around), an RL explorer (2D) or a frontier explorer (3D).
 3. **Assess.** Rule oracles run on every step: crash or exception, out of bounds, clipping, invisible collider,
    physics launch, stuck, softlock, death loop, frame-rate drop, and logic (uncounted coin, door without key).
 4. **Check vision claims counterfactually.** A visual bug (such as a missing texture) is kept only if the model still
-   reports it after the player is greyed out of the frame. Asking the model to "look again" did not work.
-5. **Survey first (v7.2).** Before testing, the agent visits every point of interest once and asks the model which
-   probes fit there. Every probe runs once before any repeats.
+   reports it after the player is painted out of the frame, or if the engine's magenta error colour is visible.
+   Asking the model to "look again" did not work.
+5. **Survey first (3D).** Before testing, the agent visits every point of interest once and asks the model which
+   probes fit there, then which place suits each probe best. Every probe runs once before any repeats.
 6. **Report.** Each rule finding is replayed from its start point and marked confirmed only if the same oracle fires
    again. Each report has a GIF clip, the input log, and a Markdown and JSON write-up; confirmed bugs can be filed as
    GitHub issues.
@@ -121,7 +128,7 @@ reporting for free.
 | **Dashboard** | Streamlit, pandas | Runs, bug board, clips, decisions, benchmark charts |
 | | Streamlit Community Cloud | Public hosting of the dashboard |
 | **Web demo** | Vercel | Static hosting of the WebGL build in `web/`, deployed on every push to `main` |
-| **Testing and CI** | pytest (56 tests) | Agent, oracles, protocol, replay and 3D agent tests on the mock games |
+| **Testing and CI** | pytest (69 tests) | Agent, oracles, protocol, replay and 3D agent tests on the mock games |
 | | GitHub Actions | Tests plus a no-LLM smoke playtest on every push |
 | | `scripts/check_game3d.py` | 31 conformance, determinism and seeded-bug checks for any 3D build |
 | **Video** | ffmpeg (or imageio-ffmpeg), Pillow | Editing the demo video from a recorded run |
@@ -133,7 +140,7 @@ reporting for free.
 ```
 playtester/            Python package (the agent)
   agent/               2D agent: LangGraph graph, prompts, QA probes, explorers, memory
-  agent3d/             3D agent: graph, survey, probes, prompts, navigation
+  agent3d/             3D agent: graph, survey, test planner, probes, prompts, navigation
   env/                 Game connections: Unity (ML-Agents), protocol (3D), mock 2D and 3D games
   oracles/             Rule oracles (rules.py for 2D, rules3d.py for 3D)
   llm/                 OpenAI-compatible client (Ollama by default)
@@ -262,8 +269,9 @@ harbour (`city_layout2.json`), map 3 campus (`city_layout3.json`), chosen with `
   loops, HUD misreadings, views too small to see, the player mistaken for a floating object).
 - **3D held out:** frozen v6 fell to 0.28 on map 2 because probes were placed by map-1 place names. The survey-first
   v7.2, frozen at commit `96271d5`, scored 0.83 (0.83, 0.75, 0.92) on map 3, built afterwards.
-- **Remaining weakness:** spatial judgement from one view. The survey read the map-3 stairwell as "a paved street",
-  so the corner trap was never found.
+- **3D, after a real game:** v8.4 averages 0.92 over the three maps, all now used for tuning, with no false reports.
+- **Remaining weakness:** spatial judgement from one view. The survey reads the map-3 stairwell as "a paved street".
+  v7.2 never found the corner trap there; v8.4 finds it in 2 of 3 runs by also trying quick tests at unlikely places.
 
 Full analysis and threats to validity: [docs/evaluation](docs/evaluation/README.md) and
 [the report](docs/report/README.md).
@@ -284,6 +292,7 @@ Full analysis and threats to validity: [docs/evaluation](docs/evaluation/README.
 | 2026-12-16 | Held-out map 3: recall 0.83, precision 1.00, no false reports |
 | 2026-12-17 | SDK recording mode and demo video tooling; project report |
 | 2026-12-21 | First third-party game, Chop Chop: 4 real errors from 3 causes, 5 false reports |
+| 2026-12-22 | Agent v8 to v8.4: the model picks its tests, "stuck" is checked; no false reports in the last 24 runs |
 
 The commit log on `main` follows the same order.
 
