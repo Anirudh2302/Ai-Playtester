@@ -252,7 +252,7 @@ Per-run rows: `chop_chop_runs.csv`. The same bug is counted once per run, so the
 |---|---|---|
 | `NullReferenceException` when an enemy notices the player, and another when it loses them | LLM agent, 4 of 4 runs | `GameStateSO` creates its enemy list in `Start()`, which Unity does not call on a ScriptableObject. The error comes before the switch to the Combat state, so that switch is never reached |
 | "Stop can only be called on an active agent that has been placed on a NavMesh" as Town Market loads | LLM agent, 4 of 4 runs | `StopAgentSO` does not check `isOnNavMesh`, although the game's other movement actions do. No visible effect was seen |
-| The player walks along the seabed off the Beach and falls forever, with no respawn | Explorer, 2 of 3 runs | The game's `FallCatcher` is placed only in Town Market. Only the Beach fall was observed; the other locations are untested |
+| The player walks along the seabed off the Beach and falls forever, with no respawn | Explorer, 2 of 3 runs | The game's `FallCatcher` is placed only in Town Market. Only the Beach fall was seen in these runs; the Forest one came later, with v8 |
 
 **What this shows**
 - The connector and the rule checks carry over to a game the project did not write, and they find real faults.
@@ -271,5 +271,75 @@ Per-run rows: `chop_chop_runs.csv`. The same bug is counted once per run, so the
 problems matches a title in the game's 31 open issues, but its closed issues were not checked, so they may have been
 reported before. Nothing has been reported to the game's makers.
 
-**Next.** Tell the agent when the player is dead, try walking out before reporting "stuck", limit repeats of one
-probe, spread probes over locations, and give the explorer several start points.
+The next section covers what was changed because of these runs.
+
+## Agent v8: the model picks its tests, and "stuck" is checked (2026-12-22)
+
+The Chop Chop runs showed two problems: the model never chose a test, and every false report said "player is stuck".
+
+**What changed from v7.2 to v8.4**
+- **A menu instead of a free answer.** Code builds a short, shuffled list of concrete tests (a probe and a place, with
+  what the survey saw there), and the model answers with a number. The test it names is the test that runs, and every
+  decision records who chose it.
+- **"Stuck" is checked before it is reported.** The agent tries to walk away first and ignores a dead player. A spot
+  that only jumping gets out of is reported as that, with low severity.
+- **Tests are spread out.** Every probe runs once, no probe may use more than 30% of a run, exploring is capped at 20%,
+  less-tested areas come first, and quick tests are also offered where the survey pointed to nothing.
+- **A new picture check.** The player is painted out with the scene beside it. The old grey block drew attention to
+  itself: on map 3 the model saw the broken sign in every v8.3 run and then described the block instead. Magenta
+  pixels, the engine's colour for a missing texture, now also count as evidence.
+- **Two comparison setups.** `llm_random` uses the same menu with a random pick. `explorer_spread` is the explorer
+  with a new start point every 100 steps and no model.
+
+### Glitch City (planted bugs, 3 runs x 600 steps per map)
+
+| Setup | Map 1 | Map 2 | Map 3 | All 9 runs | False reports, clean map 3 |
+|---|---|---|---|---|---|
+| LLM agent v7.2 | 0.944 | 0.861 | **0.833 (held out)** | 0.880 | 0 in 3 runs |
+| LLM agent v8.0 | 0.861 | 0.750 | 0.667 | 0.759 | 0 in 3 runs |
+| LLM agent v8.3 | 0.889 | 0.833 | 0.778 | 0.833 | 0 in 3 runs |
+| **LLM agent v8.4** | 0.972 | 0.833 | 0.944 | **0.917** | 0 in 3 runs |
+| v8.4 menu, random picks | – | – | 0.889 | – | – |
+
+Every report on a seeded map matched a planted bug, in every version. Per-run rows: `benchmark3d_unity_v80.csv`,
+`benchmark3d_unity_v83.csv` and `benchmark3d_unity_v84.csv`. v8.1 was stopped before a run finished, and v8.2 was
+replaced before it was run.
+
+**Read with care.**
+- **v8.4 has no held-out result.** v8.1 to v8.4 were changed after looking at what was missed on these three maps, so
+  its scores are tuned-on numbers. The fair generalisation number is still v7.2's 0.833 on map 3.
+- v8.4 found 99 of 108 bugs over nine runs and v7.2 found 95. With three runs per map, that gap can be chance.
+- v8.0 was worse than v7.2 because its menu left out any probe the survey had placed nowhere.
+
+### Chop Chop (no planted bugs, 1,000 steps per run)
+
+| Setup | Runs | Reports | Real | False |
+|---|---|---|---|---|
+| LLM agent v7.2 | 4 | 17 | 12 | 5 |
+| LLM agent v8.0 | 4 | 12 | 12 | 0 |
+| LLM agent v8.3 | 3 | 10 | 9 | 1 |
+| **LLM agent v8.4** | 3 | 9 | 9 | 0 |
+| v8.4 menu, random picks | 3 | 9 | 9 | 0 |
+| v8.4 `explorer_spread`, no model | 3 | 9 | 9 | 0 |
+
+Per-run rows, with the other setups of v8.0 and v8.3: `chop_chop_v8_runs.csv`. The verdicts were made the same way as
+before, by Claude and not independently reviewed. The v8.3 false report called the game's own dotted silhouette of a
+hidden player a missing texture.
+
+**Found since v7.2**, both by `explorer_spread`, which uses no model:
+- **A second endless fall, in the Forest.** Holding forward from one villager for about 90 steps leads into the sea and
+  off the edge of the seabed. The cause is the same missing `FallCatcher`. It turned up once per round, always in the
+  run with the same random seed, so that is one find and not three.
+- **A pocket between rocks in Town Market's water** that the player can only jump out of. Minor.
+
+**What the model adds.** It now picks nearly every test (116 of 119 decisions in the v8.4 Chop Chop runs), but its
+picks are not clearly better than random ones: 0.944 against 0.889 on map 3, which is 2 bugs over 3 runs, and the same
+errors on Chop Chop. The gain over v7.2 comes from the menu, the wider spread and the checks. The model's clear
+contribution is seeing the missing texture, found in 11 of 12 seeded v8.4 runs. No rule check covers that bug.
+
+**Still weak**
+- Placing a test from one view. On map 2 the door test went to the wrong place in 2 of 3 runs.
+- Falls that need a long walk. No setup with the model found either endless fall.
+- The replay check does not look at errors raised while a place is loading, so some real errors stay unconfirmed.
+
+**Next.** Freeze v8.4 and test it on a map or game it has never seen.
