@@ -13,7 +13,7 @@ namespace GlitchCity
     /// <summary>
     /// Glitch City: the 3D test game. A small town with 12 switchable seeded bugs (ids match
     /// playtester/eval/ground_truth3d.py), playable by a human and drivable by the AI Playtester through the SDK.
-    /// Starts by itself in any scene named "City"; launch flags: -bugs 1,4,9, -level 2 (the held-out map) and -playtester-port 7777.
+    /// Starts by itself in any scene named "City"; launch flags: -bugs 1,4,9, -level 2 (map N) and -playtester-port 7777.
     /// </summary>
     public sealed class CityGame : MonoBehaviour, IPlaytesterGame
     {
@@ -184,9 +184,9 @@ namespace GlitchCity
         {
             Vector3 p = player.transform.position;
             if (Vector2.Distance(new Vector2(p.x, p.z), new Vector2(layout.vendingUse.x, layout.vendingUse.y)) < layout.vendingUse.z)
-                return "Use vending machine";
+                return layout.vendingLabel;
             if (!doorOpen && Vector2.Distance(new Vector2(p.x, p.z), new Vector2(layout.doorUse.x, layout.doorUse.y)) < layout.doorUse.z)
-                return hasKey ? "Open garage door" : "Garage door (locked)";
+                return hasKey ? layout.doorLabel : layout.doorLockedLabel;
             return null;
         }
 

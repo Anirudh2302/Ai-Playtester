@@ -254,7 +254,8 @@ Where possible the 3D bugs are real engine faults, not faked symptoms.
 | 12 | Score label overlaps the timer at 3+ coins | Coin that is not counted |
 
 The 3D maps are JSON layouts that both Unity and the Python mock read: map 1 town centre (`city_layout.json`), map 2
-harbour (`city_layout2.json`), map 3 campus (`city_layout3.json`), chosen with `-level N` / `--level N`.
+harbour (`city_layout2.json`), map 3 campus (`city_layout3.json`), maps 4 and 5 farm (`city_layout4.json`,
+`city_layout5.json`: the same farm with other start points), chosen with `-level N` / `--level N`.
 
 ## Evaluation
 

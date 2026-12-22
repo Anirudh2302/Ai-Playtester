@@ -343,3 +343,37 @@ contribution is seeing the missing texture, found in 11 of 12 seeded v8.4 runs. 
 - The replay check does not look at errors raised while a place is loading, so some real errors stay unconfirmed.
 
 **Next.** Freeze v8.4 and test it on a map or game it has never seen.
+
+## Held-out test of v8.4: the farm (planned 2026-12-22, before any run)
+
+This plan was committed before the agent played the new map. Results go below it.
+
+**A weakness in the earlier maps.** While drawing this map I measured how far each start point stands from the thing
+it faces. On maps 1, 2 and 3 the nine distances measured are identical: 12 m to the hole, 1.5 m to the building without
+colliders, 3 m to the corner, 3 m to the water, 13 m to the invisible wall, 1.5 m to the crate, 2 m to the machine,
+6.5 m to the door and 4 m to the coin. The agent's tests are fixed walks whose lengths were written on map 1. So maps 2
+and 3 were new in layout, names and headings, but **not in distance**, and v7.2's 0.833 on map 3 had that help.
+
+**The new map.** A farm of 140 x 140 m, designed after v8.4 was merged (`71fb6df`): fields instead of streets, 15 start
+points instead of 12, most of the new ones seen at an angle, and three places with nothing wrong (a stable, a log pile
+and compost bays). It has the same 12 bug types. It comes in two versions that differ only in their start points:
+
+| Version | Start points | What it tests |
+|---|---|---|
+| **Map 4** (`-level 4`) | The distances as first drawn, before they were compared with the agent's walks: 2 to 18 m | A new place with new distances. **This is the main result** |
+| Map 5 (`-level 5`) | Moved along their own heading to the distances of maps 1-3 | A new place only, comparable with map 3 |
+
+**Rules**
+- The agent is v8.4 as merged. No change to the agent, probes, prompts or rule checks until every run below is done.
+- 600 steps per run, `qwen3-vl:4b-instruct`, random seeds 0 to 4, 12 bugs on.
+- Five runs on each version for v8.4, for the v8.4 menu with random picks, and for v7.2 (commit `96271d5`).
+- Five runs on map 4 for the random player, the explorer and `explorer_spread`.
+- Five runs of v8.4 on each version with no bugs, where every report is false.
+- Every run counts. A run that crashes for a technical reason is repeated with the same seed, and that is reported.
+- The map may only change if `check_game3d.py` shows that a planted bug cannot be triggered, before any agent run.
+
+**Expected.** Map 4 should score clearly below map 5, because several targets are further away than the matching test
+walks (for example 8.5 m to the barn, and `walk_into_walls` starts with about 5 m).
+
+**Limits known in advance.** The map was designed by Claude, which also wrote the agent, and the start points still
+face their target. The bug types are the ones the agent was built around.
