@@ -100,9 +100,11 @@ with detail:
             st.info(r)
 
 with bench:
-    st.markdown("12 seeded bugs, 3 runs per setup, 1000 steps (2D) or 600 steps (3D). Recall = share of seeded bugs found; "
+    st.markdown("12 seeded bugs, 3 runs per setup (5 on the farm), 1000 steps (2D) or 600 steps (3D). Recall = share of seeded bugs found; "
                 "precision = share of reports that are real seeded bugs. Details: `docs/evaluation/README.md`.")
-    TITLES = {"benchmark3d_unity_v84": "3D: agent v8.4 on all three maps (tuned on them); llm_random = random picks, llm-clean = no bugs",
+    TITLES = {"benchmark3d_unity_farm": "3D held-out farm: agent v8.4 frozen before the map was built. Map 4 = new distances (main "
+                                        "result), map 5 = the distances of maps 1-3",
+              "benchmark3d_unity_v84": "3D: agent v8.4 on all three maps (tuned on them); llm_random = random picks, llm-clean = no bugs",
               "benchmark_unity_v2": "Level 1 (trained and tuned on), 12 seeded bugs",
               "benchmark_unity_level2": "Level 2 (held out: never trained or tuned on), 12 seeded bugs",
               "benchmark_unity_v3_level1": "Level 1 rerun with the replay check",
@@ -122,6 +124,8 @@ with bench:
         st.info("Run `python scripts/benchmark.py` to produce results/benchmark.csv.")
     for c in csvs:
         b = pd.read_csv(c)
+        if "agent" in b:                                 # one file with several agent versions
+            b["setup"] = b["agent"] + " " + b["setup"]
         if "game" in b and b["game"].nunique() > 1:      # one file with several maps: keep them apart
             b["setup"] = b["setup"] + " · " + b["game"]
         st.subheader(TITLES.get(c.stem, c.stem))

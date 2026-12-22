@@ -10,9 +10,9 @@ replaying the inputs, and writes a bug report**. The decision maker is a small v
 (Qwen3-VL 4B) that runs **locally** on a laptop GPU through Ollama, so there is no paid API key and no unreleased
 build ever leaves the machine.
 
-It is tested on two original Unity games with 12 seeded bugs each: a 2D platformer and a 3D town with three maps.
-**Frozen before the map existed, the agent found 83% of the seeded bugs on an unseen 3D map with zero false
-reports**, against 8% for random play and 14% for a coverage explorer.
+It is tested on two original Unity games with 12 seeded bugs each: a 2D platformer and a 3D world with several maps.
+**Frozen before the map existed, the agent found 77% of the seeded bugs on an unseen 3D map with zero false
+reports**, against 8% for random play and 17% for the best explorer without a model.
 
 | | |
 | --- | --- |
@@ -37,7 +37,7 @@ reports**, against 8% for random play and 14% for a coverage explorer.
 
 ## Results at a glance
 
-Recall = share of the 12 seeded bugs found per run (mean of 3 runs). "Held out" = a map or level built after the
+Recall = share of the 12 seeded bugs found per run (mean of 3 runs, 5 on the farm). "Held out" = a map or level built after the
 agent's code was frozen, with a new layout and new place names. Precision was 1.00 on every held-out test.
 
 | Test | Random | Coverage explorer | RL explorer | **LLM agent** |
@@ -46,13 +46,16 @@ agent's code was frozen, with a new layout and new place names. Precision was 1.
 | 2D level 2 (held out) | 0.08 | 0.28 | 0.19 | **0.67** |
 | 3D map 1 (tuned on, agent v6) | 0.08 | 0.11 | – | **1.00** |
 | 3D map 2 (held out, agent v6) | 0.08 | 0.08 | – | **0.28** |
-| 3D map 3 (held out, agent v7.2) | 0.08 | 0.14 | – | **0.83** |
+| 3D map 3 (held out, agent v7.2, familiar distances) | 0.08 | 0.14 | – | **0.83** |
+| 3D map 4, farm (held out, agent v7.2) | 0.08 | 0.08 | – | **0.58** |
+| **3D map 4, farm (held out, agent v8.4)** | 0.08 | 0.08 | – | **0.77** |
 
-![Held-out recall against the baselines](docs/report/heldout_recall.png)
+![Recall on the unseen farm by setup](docs/evaluation/farm_recall.png)
 
 The drop to 0.28 on the first held-out 3D map showed that hand-written place names had been choosing where each test
-ran. Agent v7.2 fixes that by asking the vision model which tests fit each place, and it held 0.83 on a third map
-built after it was frozen. No clean run (a build with every bug switched off) of v6 or v7.2 filed a single report
+ran. Agent v7.2 fixes that by asking the vision model which tests fit each place, and it scored 0.83 on a third map
+built after it was frozen. That score had help: maps 1 to 3 share the same distances from start point to target, and the
+agent's tests are fixed walks. On the farm, with new distances, v7.2 fell to 0.58. No clean run (a build with every bug switched off) of v6 or v7.2 filed a single report
 (15 clean runs across the three maps).
 
 **On a real game it did not write:** the playtester was also run on Unity's open-source
@@ -62,10 +65,10 @@ the vision model, and 5 of the LLM agent's 17 reports were false. Details:
 [docs/evaluation](docs/evaluation/README.md#a-real-third-party-game-chop-chop-2026-12-21).
 
 **Agent v8.4 (current)** was built from those runs. The model now picks each test from a menu, and "stuck" is checked
-before it is reported. On Chop Chop, 0 of its 9 reports were false. On the three 3D maps it averages 0.92 recall
-(0.97, 0.83, 0.94), against 0.88 for v7.2. Those maps were used to tune it, so 0.83 above is still the held-out number.
-Its picks were not clearly better than random picks from the same menu. Details:
-[docs/evaluation](docs/evaluation/README.md#agent-v8-the-model-picks-its-tests-and-stuck-is-checked-2026-12-22).
+before it is reported. On Chop Chop, 0 of its 9 reports were false. On the three 3D maps it was tuned on, it averages
+0.92 recall. On the unseen farm it scored 0.77, with no reports in 10 clean runs. Random picks from the same menu scored
+0.75, so the menu and the checks do the work, not the model's choice of test. Details:
+[the farm test](docs/evaluation/README.md#held-out-test-of-v84-the-farm-planned-2026-12-22-before-any-run).
 
 ## How it works
 
@@ -128,7 +131,7 @@ reporting for free.
 | **Dashboard** | Streamlit, pandas | Runs, bug board, clips, decisions, benchmark charts |
 | | Streamlit Community Cloud | Public hosting of the dashboard |
 | **Web demo** | Vercel | Static hosting of the WebGL build in `web/`, deployed on every push to `main` |
-| **Testing and CI** | pytest (69 tests) | Agent, oracles, protocol, replay and 3D agent tests on the mock games |
+| **Testing and CI** | pytest (92 tests) | Agent, oracles, protocol, replay and 3D agent tests on the mock games |
 | | GitHub Actions | Tests plus a no-LLM smoke playtest on every push |
 | | `scripts/check_game3d.py` | 31 conformance, determinism and seeded-bug checks for any 3D build |
 | **Video** | ffmpeg (or imageio-ffmpeg), Pillow | Editing the demo video from a recorded run |
@@ -259,7 +262,7 @@ harbour (`city_layout2.json`), map 3 campus (`city_layout3.json`), maps 4 and 5 
 
 ## Evaluation
 
-3 runs per setup, 1,000 steps (2D) or 600 steps (3D), on one RTX 4070 Laptop GPU. Every per-run row is in
+3 runs per setup (5 on the farm), 1,000 steps (2D) or 600 steps (3D), on one RTX 4070 Laptop GPU. Every per-run row is in
 `docs/evaluation/*.csv`, and the dashboard shows them all.
 
 ![3D recall by agent version](docs/report/recall_by_round.png)
@@ -270,8 +273,10 @@ harbour (`city_layout2.json`), map 3 campus (`city_layout3.json`), maps 4 and 5 
   loops, HUD misreadings, views too small to see, the player mistaken for a floating object).
 - **3D held out:** frozen v6 fell to 0.28 on map 2 because probes were placed by map-1 place names. The survey-first
   v7.2, frozen at commit `96271d5`, scored 0.83 (0.83, 0.75, 0.92) on map 3, built afterwards.
-- **3D, after a real game:** v8.4 averages 0.92 over the three maps, all now used for tuning, with no false reports.
-- **Remaining weakness:** spatial judgement from one view. The survey reads the map-3 stairwell as "a paved street".
+- **3D held out, new distances:** v8.4, frozen at `71fb6df`, scored 0.77 on the farm, built afterwards with new distances
+  from start point to target. v7.2 scored 0.58 there, and 0.83 again when the farm used the old distances.
+- **Main weakness:** the tests are fixed walks. On the farm four of nine stop before they reach their bug.
+- **Also weak:** spatial judgement from one view. The survey reads the map-3 stairwell as "a paved street".
   v7.2 never found the corner trap there; v8.4 finds it in 2 of 3 runs by also trying quick tests at unlikely places.
 
 Full analysis and threats to validity: [docs/evaluation](docs/evaluation/README.md) and
@@ -294,6 +299,7 @@ Full analysis and threats to validity: [docs/evaluation](docs/evaluation/README.
 | 2026-12-17 | SDK recording mode and demo video tooling; project report |
 | 2026-12-21 | First third-party game, Chop Chop: 4 real errors from 3 causes, 5 false reports |
 | 2026-12-22 | Agent v8 to v8.4: the model picks its tests, "stuck" is checked; no false reports in the last 24 runs |
+| 2026-12-22 | Held-out farm map, plan published first: v8.4 recall 0.77, v7.2 0.58, no false reports in 10 clean runs |
 
 The commit log on `main` follows the same order.
 

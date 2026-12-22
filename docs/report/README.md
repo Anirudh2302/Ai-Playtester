@@ -2,6 +2,12 @@
 
 Anirudh · 17 December 2026
 
+> **Correction, 22 December 2026.** The 0.83 (83%) for map 3 in this report is too favourable. Maps 1 to 3 turned out to
+> share the same distances from start point to target, which suits the agent's fixed-length tests. On a new farm map with
+> new distances the same agent (v7.2) found 58% and its successor (v8.4) 77%. Neither filed a false report there.
+> See [the farm test](../evaluation/README.md#held-out-test-of-v84-the-farm-planned-2026-12-22-before-any-run).
+> The rest of this report is unchanged and describes v7.2.
+
 ## Abstract
 
 A small local vision-language model, given the right tools and checks, found 83% of seeded bugs on a 3D game map it had never seen, with no false reports. Random play found 8% and a coverage explorer 14%.
