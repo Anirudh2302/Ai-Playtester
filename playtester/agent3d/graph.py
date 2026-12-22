@@ -27,7 +27,7 @@ from ..oracles.rules3d import OracleSuite3D
 from . import prompts
 from .navigation import Coverage3D, FrontierExplorer, RandomPolicy3D
 from .planner import Option, build_menu, describe, read_choice
-from .probes import PLACEABLE, PROBES3D
+from .probes import PLACEABLE, PROBES3D, spots_for
 
 # words that mean the model is reading the HUD rather than seeing a rendering bug (rule oracles own game logic)
 HUD_WORDS = ("hud", " ui ", "counter", "coins 0", "score", "coin count")
@@ -264,8 +264,33 @@ def survey_places(rt: Runtime3D) -> int:
         # in the survey but, spending their steps on other probes, never ran look_around near it).
         rt.survey_log[-1]["inspected"] = inspect_view(rt, 1)
         print(f"[survey] {place:<14} {fits}  {rt.survey_log[-1].get('sees', '')[:60]}", flush=True)
+    place_leftovers(rt)
     rt.reset()
     return steps
+
+
+def place_leftovers(rt: Runtime3D) -> None:
+    """For each probe the survey placed nowhere, ask the model for its best guess among all the places at once.
+
+    One view per place misses things: v7.2 and v8.0 saw a stairwell as "a paved street" and never tested its corner."""
+    places = list(rt.survey)
+    sees = {e["place"]: e.get("sees", "") for e in rt.survey_log}      # every entry so far is a surveyed place
+    if len(places) < 2:
+        return
+    for probe in PLACEABLE:
+        if spots_for(probe, places, rt.survey):
+            continue
+        listed = "\n".join(f"{i}. {p}: {sees.get(p) or 'nothing noted'}" for i, p in enumerate(places, 1))
+        try:
+            answer = rt.llm.json_chat(prompts.SYSTEM, prompts.PLACE.format(
+                looks_like=PROBES3D[probe]["looks_like"], places=listed))
+        except Exception as err:
+            answer = {"error": str(err)[:120]}
+        i = read_choice(answer, len(places))
+        if i is not None:
+            rt.survey[places[i]].append(probe)
+        rt.survey_log.append({"place": places[i] if i is not None else None, "guessed_for": probe, "answer": answer})
+        print(f"[place]  {probe:<18} -> {places[i] if i is not None else 'normal start'}", flush=True)
 
 
 def build_graph(rt: Runtime3D):
@@ -275,7 +300,7 @@ def build_graph(rt: Runtime3D):
     rng = random.Random(cfg.seed)
     done_tests: list[Option] = []
     spread: list[str] = []
-    sees = {e["place"]: e.get("sees", "") for e in rt.survey_log}
+    sees = {e["place"]: e["sees"] for e in rt.survey_log if e.get("sees")}
 
     def run_actions(names: list[str], steps: int) -> int:
         for a in names:

@@ -170,7 +170,7 @@ def test_no_probe_takes_over_a_run_and_tests_spread_over_areas():
         done.append(build_menu(places, survey, areas, done, 1000, rng, not done or done[-1].kind != "explore")[0])
     probes = Counter(o.test for o in done if o.kind == "probe")
     assert probes["walk_into_walls"] * cost("walk_into_walls") <= PROBE_SHARE * 1000
-    assert "door_without_key" not in probes                     # the survey saw nowhere it fits
+    assert set(probes) == set(PROBES3D)                         # every probe ran, also those the survey never placed
     walls = Counter(areas[o.at] for o in done if o.test == "walk_into_walls")
     assert set(walls) == {"cave", "forest", "town"} and max(walls.values()) - min(walls.values()) <= 1
 
@@ -225,3 +225,17 @@ def test_a_fall_that_replays_a_little_later_is_still_confirmed():
     bug = {"source": "rule", "kind": "out_of_bounds", "signature": "", "replay": {"checkpoint": None}}
     assert rt.verify({**bug, "replay": {"checkpoint": None, "actions": ["forward"] * 25}}, rt.cfg)
     assert not rt.verify({**bug, "kind": "physics", "replay": {"checkpoint": None, "actions": ["forward"] * 25}}, rt.cfg)
+
+
+def test_a_probe_the_survey_never_placed_goes_where_the_model_guesses(tmp_path):
+    class Guesser(ExploringLLM):
+        def json_chat(self, system, user, images=None):
+            if user.startswith("You are planning") and "corner" in user.split("Your survey")[0]:
+                lines = [ln for ln in user.splitlines() if "stairwell" in ln]
+                return {"choice": int(lines[0].split(".")[0])}
+            return super().json_chat(system, user, images)
+
+    cfg = RunConfig(bug_seed=[4], max_steps=450, use_llm=True, out_dir=str(tmp_path), level=3)
+    summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg), llm=Guesser())
+    log = [json.loads(line) for line in Path(summary["dir"], "decisions.jsonl").read_text().splitlines()]
+    assert any(e.get("probe") == "squeeze_corners@stairwell" for e in log)

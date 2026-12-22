@@ -42,3 +42,9 @@ can also hint at what is here.
 {probe_help}
 Reply with JSON: {{"sees": "a few words on what is in front of you", "fits": ["<probe name>", ...]}}
 List at most 3 probes, best first, or [] if none fits."""
+
+PLACE = """You are planning a test in a 3D game. The test needs {looks_like}.
+Your survey did not name a place for it. These are the places you visited, with what you saw there:
+{places}
+Which place most likely has it nearby? Use the place's name as well as what you saw: one view does not show everything.
+Reply with JSON: {{"why": "a few words", "choice": <number of the place>}}"""

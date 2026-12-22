@@ -14,9 +14,10 @@ from dataclasses import dataclass
 from .probes import PROBES3D, spots_for
 
 MENU_SIZE = 6
-PROBE_SHARE = 0.25      # no probe may use more than this share of the run's steps
-EXPLORE_STEPS = 40      # exploring while some probes have not run yet
-LONG_WALK = 0.12        # share of the run for one walk after that: far enough to reach the edge of a map
+PROBE_SHARE = 0.3       # no probe may use more than this share of the run's steps
+EXPLORE_SHARE = 0.35    # nor may exploring, while there are still tests to run
+LONG_WALK = 0.12        # one walk, as a share of the run: far enough to reach the edge of a map
+MIN_WALK = 40
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,7 @@ class Option:
     kind: str                  # probe | explore
     test: str | None = None
     at: str | None = None      # None = the game's normal start
-    steps: int = EXPLORE_STEPS # explore only
+    steps: int = MIN_WALK      # explore only
 
     @property
     def tool(self) -> dict:
@@ -45,18 +46,18 @@ def build_menu(teleports: list[str], survey: dict[str, list[str]], areas: dict[s
     used_areas = Counter(area(o.at) for o in done if o.at)
     used_places = Counter(o.at for o in done if o.at)
     ran = {(o.test, o.at) for o in done if o.kind == "probe"}
-    surveyed = any(survey.values())
+    walk = max(MIN_WALK, int(LONG_WALK * max_steps))
+    walked = sum(o.steps for o in done if o.kind == "explore")
 
     untried = []
     for p, v in PROBES3D.items():
         if probes[p]:
             continue
         spots = [] if v.get("everywhere") else spots_for(p, teleports, survey)
-        if not spots and v["near"] and surveyed:
-            continue        # the survey saw nowhere this fits: a door test on an open beach tests nothing
         untried.append(Option("probe", p, spots[0] if spots else None))
     if untried:
-        # breadth first: every probe that fits somewhere runs once before any runs again
+        # Breadth first: every probe runs once before any runs again and before exploring. v8.0 left out probes the
+        # survey had placed nowhere, and then missed the planted bugs only those probes can find.
         tests = untried
     else:
         pairs = [(i, Option("probe", p, t)) for p, v in PROBES3D.items() if not v.get("everywhere")
@@ -70,13 +71,12 @@ def build_menu(teleports: list[str], survey: dict[str, list[str]], areas: dict[s
                 per_probe[o.test] += 1
                 places.add(o.at)
     menu = tests[:MENU_SIZE]
-    if explore_ok or not menu:
+    if not menu or (explore_ok and not untried and walked + walk <= EXPLORE_SHARE * max_steps):
         starts = [None] + list(teleports)
         explored = Counter(o.at for o in done if o.kind == "explore")
         rng.shuffle(starts)
         starts.sort(key=lambda t: (explored[t], used_areas[area(t)] if t else 0))
-        menu = menu[:MENU_SIZE - 1] + [
-            Option("explore", at=starts[0], steps=EXPLORE_STEPS if untried else max(EXPLORE_STEPS, int(LONG_WALK * max_steps)))]
+        menu = menu[:MENU_SIZE - 1] + [Option("explore", at=starts[0], steps=walk)]
     return menu
 
 
