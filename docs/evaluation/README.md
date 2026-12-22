@@ -355,7 +355,7 @@ colliders, 3 m to the corner, 3 m to the water, 13 m to the invisible wall, 1.5 
 and 3 were new in layout, names and headings, but **not in distance**, and v7.2's 0.833 on map 3 had that help.
 
 **The new map.** A farm of 140 x 140 m, designed after v8.4 was merged (`71fb6df`): fields instead of streets, 15 start
-points instead of 12, most of the new ones seen at an angle, and three places with nothing wrong (a stable, a log pile
+points instead of 12, five of them facing their target diagonally, and three places with nothing wrong (a stable, a log pile
 and compost bays). It has the same 12 bug types. It comes in two versions that differ only in their start points:
 
 | Version | Start points | What it tests |
