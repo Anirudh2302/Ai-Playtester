@@ -15,7 +15,8 @@ from .probes import PROBES3D, spots_for
 
 MENU_SIZE = 6
 PROBE_SHARE = 0.25      # no probe may use more than this share of the run's steps
-EXPLORE_STEPS = 40
+EXPLORE_STEPS = 40      # exploring while some probes have not run yet
+LONG_WALK = 0.12        # share of the run for one walk after that: far enough to reach the edge of a map
 
 
 @dataclass(frozen=True)
@@ -23,11 +24,12 @@ class Option:
     kind: str                  # probe | explore
     test: str | None = None
     at: str | None = None      # None = the game's normal start
+    steps: int = EXPLORE_STEPS # explore only
 
     @property
     def tool(self) -> dict:
         if self.kind == "explore":
-            return {"name": "explore", "at": self.at, "steps": EXPLORE_STEPS}
+            return {"name": "explore", "at": self.at, "steps": self.steps}
         return {"name": "probe", "test": self.test, "at": self.at}
 
 
@@ -73,7 +75,8 @@ def build_menu(teleports: list[str], survey: dict[str, list[str]], areas: dict[s
         explored = Counter(o.at for o in done if o.kind == "explore")
         rng.shuffle(starts)
         starts.sort(key=lambda t: (explored[t], used_areas[area(t)] if t else 0))
-        menu = menu[:MENU_SIZE - 1] + [Option("explore", at=starts[0])]
+        menu = menu[:MENU_SIZE - 1] + [
+            Option("explore", at=starts[0], steps=EXPLORE_STEPS if untried else max(EXPLORE_STEPS, int(LONG_WALK * max_steps)))]
     return menu
 
 

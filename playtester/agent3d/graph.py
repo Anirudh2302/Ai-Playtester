@@ -38,6 +38,7 @@ MASK_WORDS = ("grey", "gray", "placeholder", "mask")
 # How a tester makes sure "stuck" is true: walk each way for long enough to get clear, turn, and try again.
 ESCAPE = (["back"] * 3 + ["left"] * 3 + ["right"] * 3 + ["forward"] * 3 + ["turn_right"]) * 2
 ESCAPED = 1.5      # metres from where it seemed stuck
+FALL_STEPS = 40        # extra steps when replaying a fall
 SPREAD_EVERY = 100     # steps the explorer_spread baseline spends at each start point
 
 
@@ -86,7 +87,7 @@ class Runtime3D:
         new = []
         for f in self.oracles.check(self.obs.step, action, s):
             replay = {"checkpoint": self.replay["checkpoint"], "actions": list(self.replay["actions"])}
-            if f.kind == "stuck" and f.signature not in self.bugs.bugs and (self.escaping or not self.really_stuck(f)):
+            if f.kind == "stuck" and f.signature not in self.bugs.bugs and (self.escaping or not self.really_stuck(f, replay)):
                 continue
             if self.bugs.add(f, replay):
                 self.clips[f.signature] = list(self.frames)
@@ -94,7 +95,7 @@ class Runtime3D:
                 new.append(f)
         return new
 
-    def really_stuck(self, f: Finding) -> bool:
+    def really_stuck(self, f: Finding, replay: dict) -> bool:
         """Try to walk away before reporting. An enemy or a rock can hold the player for a moment; on the first
         third-party game all five false reports were a player who was dead or could simply walk off."""
         actions = getattr(self.env, "actions", None) or ESCAPE
@@ -110,7 +111,7 @@ class Runtime3D:
                     break
                 if walked_free(f, s):
                     self.dismissed.append({"title": f.title, "zone": f.zone, "position": list(f.position),
-                                           "step": f.step,
+                                           "step": f.step, "replay": replay,
                                            "why": "the player died" if died(s) else "the player walked away"})
                     return False
             return True
@@ -147,6 +148,11 @@ class Runtime3D:
                 if hit:
                     return not any(walked_free(hit, self.env.step(e).state) for e in ESCAPE
                                    if e in getattr(self.env, "actions", ESCAPE))
+            if bug["kind"] == "out_of_bounds":      # a replay can reach the edge a few steps later: let the fall go on
+                for _ in range(FALL_STEPS):
+                    obs = self.env.step(actions[-1])
+                    if any(same(f) for f in oracles.check(obs.step, actions[-1], obs.state)):
+                        return True
         except Exception:
             return False
         return False

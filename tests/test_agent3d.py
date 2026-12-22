@@ -210,3 +210,18 @@ def test_stuck_is_reported_only_if_the_player_cannot_walk_away(hold, dies, stuck
     assert bool(rt.bugs.bugs) is stuck
     assert bool(rt.dismissed) is (not stuck and not dies)
     assert all(rt.verify(b, rt.cfg) for b in rt.bugs.bugs.values())
+
+
+def test_a_fall_that_replays_a_little_later_is_still_confirmed():
+    from playtester.agent3d.graph import Runtime3D
+    from playtester.env.base import Observation
+
+    class Ledge(HeldEnv):
+        def obs(self):
+            return Observation(None, {"x": 0, "y": -float(self.t), "z": 0, "grounded": False, "zone": "a", "fps": 60,
+                                      "bounds": {"min": [-9, -30, -9], "max": [9, 9, 9]}}, self.t)
+
+    rt = Runtime3D(cfg=RunConfig(), env=Ledge(0))
+    bug = {"source": "rule", "kind": "out_of_bounds", "signature": "", "replay": {"checkpoint": None}}
+    assert rt.verify({**bug, "replay": {"checkpoint": None, "actions": ["forward"] * 25}}, rt.cfg)
+    assert not rt.verify({**bug, "kind": "physics", "replay": {"checkpoint": None, "actions": ["forward"] * 25}}, rt.cfg)
