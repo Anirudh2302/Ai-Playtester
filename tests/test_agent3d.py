@@ -230,7 +230,7 @@ def test_a_fall_that_replays_a_little_later_is_still_confirmed():
 def test_a_probe_the_survey_never_placed_goes_where_the_model_guesses(tmp_path):
     class Guesser(ExploringLLM):
         def json_chat(self, system, user, images=None):
-            if user.startswith("You are planning") and "corner" in user.split("Your survey")[0]:
+            if user.startswith("You are planning") and "corner" in user.split("These are")[0]:
                 lines = [ln for ln in user.splitlines() if "stairwell" in ln]
                 return {"choice": int(lines[0].split(".")[0])}
             return super().json_chat(system, user, images)

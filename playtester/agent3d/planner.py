@@ -39,7 +39,8 @@ def cost(probe: str) -> int:
 
 
 def build_menu(teleports: list[str], survey: dict[str, list[str]], areas: dict[str, str], done: list[Option],
-               max_steps: int, rng: random.Random, explore_ok: bool = True) -> list[Option]:
+               max_steps: int, rng: random.Random, explore_ok: bool = True,
+               best: dict[str, str] | None = None) -> list[Option]:
     """The tests worth offering now, best first. `areas` maps a place to its zone (the place itself if unknown)."""
     probes = Counter(o.test for o in done if o.kind == "probe")
     area = lambda t: areas.get(t, t)
@@ -53,7 +54,7 @@ def build_menu(teleports: list[str], survey: dict[str, list[str]], areas: dict[s
     for p, v in PROBES3D.items():
         if probes[p]:
             continue
-        spots = [] if v.get("everywhere") else spots_for(p, teleports, survey)
+        spots = [] if v.get("everywhere") else spots_for(p, teleports, survey, best)
         untried.append(Option("probe", p, spots[0] if spots else None))
     if untried:
         # Breadth first: every probe runs once before any runs again and before exploring. v8.0 left out probes the
@@ -61,7 +62,7 @@ def build_menu(teleports: list[str], survey: dict[str, list[str]], areas: dict[s
         tests = untried
     else:
         pairs = [(i, Option("probe", p, t)) for p, v in PROBES3D.items() if not v.get("everywhere")
-                 for i, t in enumerate(spots_for(p, teleports, survey))
+                 for i, t in enumerate(spots_for(p, teleports, survey, best))
                  if (p, t) not in ran and (probes[p] + 1) * cost(p) <= PROBE_SHARE * max_steps]
         pairs.sort(key=lambda io: (used_places[io[1].at], used_areas[area(io[1].at)], probes[io[1].test], io[0]))
         tests, per_probe, places = [], Counter(), set()

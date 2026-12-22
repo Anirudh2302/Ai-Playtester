@@ -59,6 +59,7 @@ class Runtime3D:
     levels_completed: int = 0
     survey: dict[str, list[str]] = field(default_factory=dict)       # place -> probes the model thinks fit there
     survey_log: list[dict] = field(default_factory=list)
+    best: dict[str, str] = field(default_factory=dict)              # probe -> the place the model says suits it best
     areas: dict[str, str] = field(default_factory=dict)             # place -> the zone it is in
     dismissed: list[dict] = field(default_factory=list)             # "stuck" findings the player then walked out of
     escaping: bool = False
@@ -264,22 +265,23 @@ def survey_places(rt: Runtime3D) -> int:
         # in the survey but, spending their steps on other probes, never ran look_around near it).
         rt.survey_log[-1]["inspected"] = inspect_view(rt, 1)
         print(f"[survey] {place:<14} {fits}  {rt.survey_log[-1].get('sees', '')[:60]}", flush=True)
-    place_leftovers(rt)
+    compare_places(rt)
     rt.reset()
     return steps
 
 
-def place_leftovers(rt: Runtime3D) -> None:
-    """For each probe the survey placed nowhere, ask the model for its best guess among all the places at once.
+def compare_places(rt: Runtime3D) -> None:
+    """For each probe, ask the model which of all the places suits it best, and put that place first.
 
-    One view per place misses things: v7.2 and v8.0 saw a stairwell as "a paved street" and never tested its corner."""
+    The survey judges one view at a time and misses things: it described "a large metal gate" without listing the
+    door test, and saw a stairwell as "a paved street"."""
     places = list(rt.survey)
     sees = {e["place"]: e.get("sees", "") for e in rt.survey_log}      # every entry so far is a surveyed place
     if len(places) < 2:
         return
     for probe in PLACEABLE:
-        if spots_for(probe, places, rt.survey):
-            continue
+        if spots_for(probe, places):
+            continue        # a place is named for it
         listed = "\n".join(f"{i}. {p}: {sees.get(p) or 'nothing noted'}" for i, p in enumerate(places, 1))
         try:
             answer = rt.llm.json_chat(prompts.SYSTEM, prompts.PLACE.format(
@@ -288,8 +290,8 @@ def place_leftovers(rt: Runtime3D) -> None:
             answer = {"error": str(err)[:120]}
         i = read_choice(answer, len(places))
         if i is not None:
-            rt.survey[places[i]].append(probe)
-        rt.survey_log.append({"place": places[i] if i is not None else None, "guessed_for": probe, "answer": answer})
+            rt.best[probe] = places[i]
+        rt.survey_log.append({"place": places[i] if i is not None else None, "best_for": probe, "answer": answer})
         print(f"[place]  {probe:<18} -> {places[i] if i is not None else 'normal start'}", flush=True)
 
 
@@ -332,7 +334,7 @@ def build_graph(rt: Runtime3D):
             return {"pending": {"tool": {"name": "explore", "steps": cfg.actions_per_decision}}, **count}
         log = st.get("log", [])
         menu = build_menu(teleports, rt.survey, rt.areas, done_tests, cfg.max_steps, rng,
-                          explore_ok=not log or log[-1].get("tool") != "explore")
+                          explore_ok=not log or log[-1].get("tool") != "explore", best=rt.best)
         fallback = menu[0]
         rng.shuffle(menu)      # a small model may favour the first line: do not let the order choose for it
         answer: dict[str, Any] = {}
