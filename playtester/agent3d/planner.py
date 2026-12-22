@@ -15,9 +15,10 @@ from .probes import PROBES3D, spots_for
 
 MENU_SIZE = 6
 PROBE_SHARE = 0.3       # no probe may use more than this share of the run's steps
-EXPLORE_SHARE = 0.35    # nor may exploring, while there are still tests to run
+EXPLORE_SHARE = 0.2     # nor may exploring, while there are still tests to run
 LONG_WALK = 0.12        # one walk, as a share of the run: far enough to reach the edge of a map
 MIN_WALK = 40
+QUICK = 25              # steps: a test this short is worth trying at places it may not fit
 
 
 @dataclass(frozen=True)
@@ -65,8 +66,15 @@ def build_menu(teleports: list[str], survey: dict[str, list[str]], areas: dict[s
                  for i, t in enumerate(spots_for(p, teleports, survey, best))
                  if (p, t) not in ran and (probes[p] + 1) * cost(p) <= PROBE_SHARE * max_steps]
         pairs.sort(key=lambda io: (used_places[io[1].at], used_areas[area(io[1].at)], probes[io[1].test], io[0]))
+        # The survey's view of a place misses things, so quick tests are also offered where nothing pointed to them:
+        # v8.3 offered the corner test only at the one place the model had guessed, and it guessed wrong.
+        quick = [Option("probe", p, t) for p, v in PROBES3D.items() if v["near"] and cost(p) <= QUICK
+                 for t in teleports if t not in spots_for(p, teleports, survey, best) and (p, t) not in ran
+                 and (probes[p] + 1) * cost(p) <= PROBE_SHARE * max_steps]
+        rng.shuffle(quick)
+        quick.sort(key=lambda o: (used_places[o.at], used_areas[area(o.at)], probes[o.test]))
         tests, per_probe, places = [], Counter(), set()
-        for _, o in pairs:      # variety: at most two of one probe and one test per place on a menu
+        for o in [o for _, o in pairs] + quick:      # variety: two of one probe, one test per place
             if per_probe[o.test] < 2 and o.at not in places:
                 tests.append(o)
                 per_probe[o.test] += 1

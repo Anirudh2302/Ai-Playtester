@@ -57,10 +57,6 @@ PROBES3D: dict[str, dict] = {
 }
 
 
-def untried3d(done: list[str]) -> list[str]:
-    return [p for p in PROBES3D if p not in done]
-
-
 # Probes worth placing: the model is asked, per place, which of these fit (look_around runs everywhere and
 # pause_while_moving anywhere, so they are not asked about).
 PLACEABLE = [p for p, v in PROBES3D.items() if v["near"]]

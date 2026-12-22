@@ -15,6 +15,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
 
+import numpy as np
 from langgraph.graph import END, StateGraph
 from PIL import Image
 
@@ -32,11 +33,12 @@ from .probes import PLACEABLE, PROBES3D, spots_for
 # words that mean the model is reading the HUD rather than seeing a rendering bug (rule oracles own game logic)
 HUD_WORDS = ("hud", " ui ", "counter", "coins 0", "score", "coin count")
 
-# words that describe the grey player mask, not the game
-MASK_WORDS = ("grey", "gray", "placeholder", "mask")
+# words that describe the painted-over middle of the picture, not the game
+MASK_WORDS = ("grey", "gray", "placeholder", "mask", "center", "centre", "central", "middle", "blur", "smear")
 
 # How a tester makes sure "stuck" is true: walk each way for long enough to get clear, turn, and try again.
 ESCAPE = (["back"] * 3 + ["left"] * 3 + ["right"] * 3 + ["forward"] * 3 + ["turn_right"]) * 2
+JUMPS = ["forward_jump", "forward", "turn_right"] * 8      # tried only when walking has failed
 ESCAPED = 1.5      # metres from where it seemed stuck
 FALL_STEPS = 40        # extra steps when replaying a fall
 SPREAD_EVERY = 100     # steps the explorer_spread baseline spends at each start point
@@ -99,22 +101,27 @@ class Runtime3D:
     def really_stuck(self, f: Finding, replay: dict) -> bool:
         """Try to walk away before reporting. An enemy or a rock can hold the player for a moment; on the first
         third-party game all five false reports were a player who was dead or could simply walk off."""
-        actions = getattr(self.env, "actions", None) or ESCAPE
-        self.escaping = True
-        try:
-            for a in ESCAPE:
-                if a not in actions:
+        def gets_away(moves: list[str]) -> bool:
+            for a in moves:
+                if a not in (getattr(self.env, "actions", None) or moves):
                     continue
                 self.extra_steps += 1
                 self.env_step(a)
-                s = self.obs.state
-                if s.get("crashed"):
-                    break
-                if walked_free(f, s):
-                    self.dismissed.append({"title": f.title, "zone": f.zone, "position": list(f.position),
-                                           "step": f.step, "replay": replay,
-                                           "why": "the player died" if died(s) else "the player walked away"})
+                if self.obs.state.get("crashed"):
                     return False
+                if walked_free(f, self.obs.state):
+                    return True
+            return False
+
+        self.escaping = True
+        try:
+            if gets_away(ESCAPE):
+                why = "the player died" if died(self.obs.state) else "the player walked away"
+                self.dismissed.append({"title": f.title, "zone": f.zone, "position": list(f.position),
+                                       "step": f.step, "replay": replay, "why": why})
+                return False
+            if gets_away(JUMPS):
+                f.title, f.evidence["only_jumping_helps"] = "Player is trapped: only jumping gets out", True
             return True
         finally:
             self.escaping = False
@@ -168,14 +175,34 @@ def walked_free(f: Finding, s: dict[str, Any]) -> bool:
     return died(s) or math.dist(f.position, (float(s.get("x", 0)), float(s.get("z", 0)))) > ESCAPED
 
 
-def mask_player(frame: Image.Image) -> Image.Image:
-    """The frame with the third-person player's screen area (centre, lower middle) painted neutral grey."""
-    from PIL import ImageDraw
+PLAYER_AREA = (0.38, 0.30, 0.62, 0.95)      # where the third-person player stands on screen: left, top, right, bottom
 
-    img = frame.copy()
-    w, h = img.size
-    ImageDraw.Draw(img).rectangle([int(w * 0.38), int(h * 0.30), int(w * 0.62), int(h * 0.95)], fill=(128, 128, 128))
-    return img
+
+def mask_player(frame: Image.Image) -> Image.Image:
+    """The frame with the player painted out: each row is blended from the scene left of the player to the scene right.
+
+    A plain grey block (up to v8.3) drew the model's attention to itself: it reported "a grey placeholder" instead of
+    the broken sign it had seen a moment before, and once called the block itself a missing texture."""
+    img = np.asarray(frame.convert("RGB")).copy()
+    h, w = img.shape[:2]
+    x0, y0, x1, y1 = (int(v * n) for v, n in zip(PLAYER_AREA, (w, h, w, h)))
+    edge = max(1, w // 60)
+    left = img[y0:y1, x0 - edge:x0].mean(axis=1, keepdims=True)
+    right = img[y0:y1, x1:x1 + edge].mean(axis=1, keepdims=True)
+    t = np.linspace(0, 1, x1 - x0)[None, :, None]
+    img[y0:y1, x0:x1] = (left * (1 - t) + right * t).astype(np.uint8)
+    return Image.fromarray(img)
+
+
+def shows_error_colour(frame: Image.Image) -> bool:
+    """Magenta, the colour engines draw where a texture or shader is missing, is visible away from the player."""
+    img = np.asarray(frame.convert("RGB")).astype(np.int16)
+    h, w = img.shape[:2]
+    r, g, b = img[..., 0], img[..., 1], img[..., 2]
+    magenta = (np.minimum(r, b) - g > 70) & (abs(r - b) < 70) & (r > 120)
+    x0, y0, x1, y1 = (int(v * n) for v, n in zip(PLAYER_AREA, (w, h, w, h)))
+    magenta[y0:y1, x0:x1] = False
+    return bool(magenta.mean() > 0.0005)
 
 
 def inspect_view(rt: Runtime3D, view: int) -> list[dict]:
@@ -205,7 +232,7 @@ def inspect_view(rt: Runtime3D, view: int) -> list[dict]:
             same[0].setdefault("evidence", {}).setdefault("also_seen", []).append(
                 {"zone": zone, "step": rt.obs.step, "what": what[:80]})
             break
-        # Counterfactual check: blank out where the player stands and ask again. A claim that disappears
+        # Counterfactual check: paint out the player and ask again. A claim that disappears
         # was about the player (the 4B model called the player "a blue object floating in air" and then
         # confirmed it when simply asked to look again).
         try:
@@ -213,19 +240,24 @@ def inspect_view(rt: Runtime3D, view: int) -> list[dict]:
                                      [mask_player(rt.obs.frame)])
         except Exception:
             again = {}
-        # a claim about the grey mask itself ("a large grey placeholder object") does not count
+        # a claim about the painted-out area itself ("missing texture in the centre") does not count
         still = [x for x in (again.get("bugs") or []) if isinstance(x, dict) and isinstance(again, dict)
                  and str(x.get("category") or "").replace("_", " ") == category
                  and not any(w_ in str(x.get("what") or "").lower() for w_ in MASK_WORDS)
                  and isinstance(x.get("confidence"), (int, float)) and x["confidence"] >= 0.6]
-        answers.append({"view": view, "masked_recheck": again, "kept": bool(still)})
-        if not still:
+        # the pixels can settle a missing texture that the second answer does not mention
+        magenta = category == "missing texture" and shows_error_colour(rt.obs.frame)
+        answers.append({"view": view, "masked_recheck": again, "error_colour": magenta, "kept": bool(still) or magenta})
+        if not still and not magenta:
             continue
         title = f"{category}: {what}"[:100]
         f = Finding("visual", title, rt.obs.step, (float(s.get("x", 0)), float(s.get("z", 0))), zone,
-                    {"view": view, "confidence": conf, "survives_player_mask": True}, source="llm")
+                    {"view": view, "confidence": conf, "survives_player_mask": bool(still), "error_colour": magenta},
+                    source="llm")
         if rt.bugs.add(f, rt.replay):
-            rt.clips[f.signature] = list(rt.frames)
+            shot = rt.obs.frame.copy()
+            shot.thumbnail((528, 528))
+            rt.clips[f.signature] = list(rt.frames)[-10:] + [shot] * 15      # end on the view the claim is about
             rt.bug_times[f.signature] = time.time() - rt.t0
     return answers
 

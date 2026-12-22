@@ -71,11 +71,11 @@ class SeesThingsLLM(LoopingLLM):
     disappears once the player's screen area is masked (the masked frame has a grey block in the centre)."""
 
     def __init__(self, real):
-        self.real = real
+        self.real, self.second_look = real, False
 
     def json_chat(self, system, user, images=None):
         if user.startswith("This is one view"):
-            masked = images and images[0].getpixel((images[0].width // 2, int(images[0].height * 0.6))) == (128, 128, 128)
+            masked, self.second_look = self.second_look, not self.second_look
             if masked and not self.real:
                 return {"bugs": []}
             return {"bugs": [{"what": "blue object floating in air", "category": "floating_object", "confidence": 0.98}],
@@ -113,8 +113,8 @@ def test_survey_places_probes_on_a_map_whose_names_it_has_never_seen(tmp_path, s
     summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg), llm=SurveyLLM() if surveyed else ProbeLLM())
     bugs = json.loads(Path(summary["dir"], "bugs.json").read_text())
     found = {i for i in seeded if any(seeded[i][1](b) for b in bugs)}
-    placed = {5, 7, 10, 12}            # bugs only a probe run at the right place can find
-    assert (placed <= found) if surveyed else not (placed & found), found
+    placed = {5, 7, 10, 12}            # bugs only a probe run at the right place can find (without a survey: by luck)
+    assert (placed <= found) is surveyed, found
 
 
 class ExploringLLM:
@@ -239,3 +239,59 @@ def test_a_probe_the_survey_never_placed_goes_where_the_model_guesses(tmp_path):
     summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg), llm=Guesser())
     log = [json.loads(line) for line in Path(summary["dir"], "decisions.jsonl").read_text().splitlines()]
     assert any(e.get("probe") == "squeeze_corners@stairwell" for e in log)
+
+
+def test_painting_out_the_player_leaves_no_block_and_keeps_the_scene():
+    from PIL import Image, ImageDraw
+
+    from playtester.agent3d.graph import mask_player, shows_error_colour
+
+    frame = Image.new("RGB", (640, 360), (90, 140, 200))
+    ImageDraw.Draw(frame).rectangle([290, 150, 350, 330], fill=(0, 90, 255))        # the player
+    painted = mask_player(frame)
+    assert painted.getpixel((320, 240)) == (90, 140, 200)                          # filled from the scene beside it
+    assert not shows_error_colour(frame)
+    ImageDraw.Draw(frame).rectangle([300, 200, 330, 230], fill=(255, 0, 255))
+    assert not shows_error_colour(frame)                                            # on the player: not evidence
+    ImageDraw.Draw(frame).rectangle([500, 100, 530, 120], fill=(230, 40, 210))
+    assert shows_error_colour(frame) and mask_player(frame).getpixel((510, 110)) == (230, 40, 210)
+
+
+@pytest.mark.parametrize("magenta", [True, False])
+def test_a_missing_texture_needs_a_second_look_or_the_engines_error_colour(magenta):
+    """On map 3 the model saw the broken sign in every run, then described the grey block of the recheck instead."""
+    from types import SimpleNamespace
+
+    from PIL import Image, ImageDraw
+
+    from playtester.agent3d.graph import Runtime3D, inspect_view
+
+    answers = [{"bugs": [{"what": "pink and black checkered sign", "category": "missing_texture", "confidence": 0.96}]},
+               {"bugs": [{"what": "Missing texture area in center", "category": "missing_texture", "confidence": 0.9}]}]
+    env = HeldEnv(0)
+    rt = Runtime3D(cfg=RunConfig(), env=env, llm=SimpleNamespace(json_chat=lambda *a: answers.pop(0)))
+    rt.reset()
+    rt.obs.frame = Image.new("RGB", (640, 360), (90, 140, 200))
+    if magenta:
+        ImageDraw.Draw(rt.obs.frame).rectangle([500, 100, 530, 120], fill=(230, 40, 210))
+    inspect_view(rt, 1)
+    assert bool(rt.bugs.bugs) is magenta
+    assert bool(rt.clips) is magenta
+
+
+def test_a_trap_that_only_jumping_leaves_is_reported_as_that():
+    from playtester.agent3d.graph import Runtime3D
+
+    class Pocket(HeldEnv):
+        actions = HeldEnv.actions + ["forward_jump"]
+
+        def step(self, action):
+            self.t += 1
+            self.x += 1.0 if action == "forward_jump" else 0.0
+            return self.obs()
+
+    rt = Runtime3D(cfg=RunConfig(), env=Pocket(0))
+    rt.reset()
+    for a in ["forward", "left", "right", "back"] * 3:
+        rt.step_and_handle(a)
+    assert [b["title"] for b in rt.bugs.bugs.values()] == ["Player is trapped: only jumping gets out"]

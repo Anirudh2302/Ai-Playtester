@@ -72,6 +72,8 @@ def write_run(rt, final: dict[str, Any]) -> dict[str, Any]:
         b["severity"] = SEVERITY.get(b["kind"], "low")
         if b["kind"] == "crash" and b["evidence"].get("game_stopped") is False:
             b["severity"] = "high"      # an error in the log while the game kept running
+        if b["evidence"].get("only_jumping_helps"):
+            b["severity"] = "low"
         b["reproduced"] = rt.verify(b, cfg) if hasattr(rt, "verify") else verify_repro(b, cfg, rt.env)
         b["seconds_to_find"] = round(rt.bug_times.get(sig, 0.0), 2)
         # error messages can hold characters Windows does not allow in file names, and can be long
