@@ -1,11 +1,14 @@
 """The 3D playtesting agent: the same decide -> act -> assess -> reflect loop as the 2D agent, over the protocol.
 
-Tools: `explore` (frontier explorer), `probe` (targeted QA probes at a point of interest), `go_to` (debug teleport),
-or a short action plan. Rule oracles watch every step; the vision model adds visual findings.
+Each decision, the scheduler (planner.py) offers a short menu of concrete tests: targeted QA probes at points of
+interest, or exploring from a place. The vision model picks one. Rule oracles watch every step; the vision model adds
+visual findings.
 """
 from __future__ import annotations
 
 import json
+import math
+import random
 import time
 from collections import deque
 from pathlib import Path
@@ -23,7 +26,8 @@ from ..oracles.rules import Finding
 from ..oracles.rules3d import OracleSuite3D
 from . import prompts
 from .navigation import Coverage3D, FrontierExplorer, RandomPolicy3D
-from .probes import PLACEABLE, PROBES3D, default_spot, spots_for, untried3d
+from .planner import Option, build_menu, describe, read_choice
+from .probes import PLACEABLE, PROBES3D
 
 # words that mean the model is reading the HUD rather than seeing a rendering bug (rule oracles own game logic)
 HUD_WORDS = ("hud", " ui ", "counter", "coins 0", "score", "coin count")
@@ -31,7 +35,10 @@ HUD_WORDS = ("hud", " ui ", "counter", "coins 0", "score", "coin count")
 # words that describe the grey player mask, not the game
 MASK_WORDS = ("grey", "gray", "placeholder", "mask")
 
-STATE_KEYS = ["x", "y", "z", "yaw", "grounded", "zone", "fps", "deaths", "coins", "has_key", "paused", "inside_geometry"]
+# How a tester makes sure "stuck" is true: walk each way for long enough to get clear, turn, and try again.
+ESCAPE = (["back"] * 3 + ["left"] * 3 + ["right"] * 3 + ["forward"] * 3 + ["turn_right"]) * 2
+ESCAPED = 1.5      # metres from where it seemed stuck
+SPREAD_EVERY = 100     # steps the explorer_spread baseline spends at each start point
 
 
 @dataclass
@@ -51,6 +58,10 @@ class Runtime3D:
     levels_completed: int = 0
     survey: dict[str, list[str]] = field(default_factory=dict)       # place -> probes the model thinks fit there
     survey_log: list[dict] = field(default_factory=list)
+    areas: dict[str, str] = field(default_factory=dict)             # place -> the zone it is in
+    dismissed: list[dict] = field(default_factory=list)             # "stuck" findings the player then walked out of
+    escaping: bool = False
+    extra_steps: int = 0                                            # steps spent checking those
     out_steps: int = 0
     t0: float = field(default_factory=time.time)
 
@@ -59,6 +70,8 @@ class Runtime3D:
         self.obs = self.env.reset(checkpoint=checkpoint)
         self.replay = {"checkpoint": checkpoint, "actions": []}
         self.oracles.reset()
+        if hasattr(self.explorer, "target"):
+            self.explorer.target = None      # it was heading somewhere from the old place
 
     def env_step(self, action: str) -> list[Finding]:
         self.obs = self.env.step(action)
@@ -73,11 +86,36 @@ class Runtime3D:
         new = []
         for f in self.oracles.check(self.obs.step, action, s):
             replay = {"checkpoint": self.replay["checkpoint"], "actions": list(self.replay["actions"])}
+            if f.kind == "stuck" and f.signature not in self.bugs.bugs and (self.escaping or not self.really_stuck(f)):
+                continue
             if self.bugs.add(f, replay):
                 self.clips[f.signature] = list(self.frames)
                 self.bug_times[f.signature] = time.time() - self.t0
                 new.append(f)
         return new
+
+    def really_stuck(self, f: Finding) -> bool:
+        """Try to walk away before reporting. An enemy or a rock can hold the player for a moment; on the first
+        third-party game all five false reports were a player who was dead or could simply walk off."""
+        actions = getattr(self.env, "actions", None) or ESCAPE
+        self.escaping = True
+        try:
+            for a in ESCAPE:
+                if a not in actions:
+                    continue
+                self.extra_steps += 1
+                self.env_step(a)
+                s = self.obs.state
+                if s.get("crashed"):
+                    break
+                if walked_free(f, s):
+                    self.dismissed.append({"title": f.title, "zone": f.zone, "position": list(f.position),
+                                           "step": f.step,
+                                           "why": "the player died" if died(s) else "the player walked away"})
+                    return False
+            return True
+        finally:
+            self.escaping = False
 
     def step_and_handle(self, action: str) -> None:
         found = self.env_step(action)
@@ -95,16 +133,32 @@ class Runtime3D:
         actions = bug["replay"]["actions"]
         if bug["source"] != "rule" or not actions or len(actions) > 1500 or getattr(self.env, "crashed_hard", False):
             return False
+        def same(f: Finding) -> bool:     # another error on the way does not confirm this one
+            return f.kind == bug["kind"] and (f.kind != "crash" or f.signature == bug["signature"])
+
         oracles = OracleSuite3D()
         try:
             self.env.reset(checkpoint=bug["replay"]["checkpoint"])
             for a in actions:
                 obs = self.env.step(a)
-                if any(f.kind == bug["kind"] for f in oracles.check(obs.step, a, obs.state)):
+                hit = next((f for f in oracles.check(obs.step, a, obs.state) if same(f)), None)
+                if hit and hit.kind != "stuck":
                     return True
+                if hit:
+                    return not any(walked_free(hit, self.env.step(e).state) for e in ESCAPE
+                                   if e in getattr(self.env, "actions", ESCAPE))
         except Exception:
             return False
         return False
+
+
+def died(s: dict[str, Any]) -> bool:
+    return bool(s.get("dead")) or any(ev.get("type") == "death" for ev in s.get("events", []))
+
+
+def walked_free(f: Finding, s: dict[str, Any]) -> bool:
+    """The player a "stuck" finding is about got away from that spot, or was dying rather than stuck."""
+    return died(s) or math.dist(f.position, (float(s.get("x", 0)), float(s.get("z", 0)))) > ESCAPED
 
 
 def mask_player(frame: Image.Image) -> Image.Image:
@@ -115,10 +169,6 @@ def mask_player(frame: Image.Image) -> Image.Image:
     w, h = img.size
     ImageDraw.Draw(img).rectangle([int(w * 0.38), int(h * 0.30), int(w * 0.62), int(h * 0.95)], fill=(128, 128, 128))
     return img
-
-
-def _summary(s: dict[str, Any]) -> str:
-    return json.dumps({k: s.get(k) for k in STATE_KEYS if k in s})
 
 
 def inspect_view(rt: Runtime3D, view: int) -> list[dict]:
@@ -188,6 +238,7 @@ def survey_places(rt: Runtime3D) -> int:
             break
         rt.reset(checkpoint=place)
         steps += 1
+        rt.areas[place] = str(rt.obs.state.get("zone") or place)
         if rt.obs.frame is None:
             continue
         try:
@@ -215,13 +266,18 @@ def build_graph(rt: Runtime3D):
     cfg = rt.cfg
     teleports = list(getattr(rt.env, "teleports", []))
     actions_ok = set(getattr(rt.env, "actions", [])) or {"forward"}
+    rng = random.Random(cfg.seed)
+    done_tests: list[Option] = []
+    spread: list[str] = []
+    sees = {e["place"]: e.get("sees", "") for e in rt.survey_log}
 
     def run_actions(names: list[str], steps: int) -> int:
         for a in names:
             if a not in actions_ok:
                 continue
             rt.step_and_handle(a)
-            steps += 1
+            steps += 1 + rt.extra_steps
+            rt.extra_steps = 0
             if steps >= cfg.max_steps:
                 break
         return steps
@@ -240,131 +296,93 @@ def build_graph(rt: Runtime3D):
         return did, steps, answers
 
     def decide(st: AgentState) -> AgentState:
-        s = rt.obs.state
+        count = {"decisions": st.get("decisions", 0) + 1}
         if not cfg.use_llm or rt.llm is None:
-            return {"pending": {"tool": {"name": "explore", "steps": cfg.actions_per_decision}},
-                    "decisions": st.get("decisions", 0) + 1}
-        user = prompts.DECIDE.format(
-            mission=cfg.mission, step=st.get("step", 0), max_steps=cfg.max_steps, state=_summary(s),
-            teleports=teleports, survey="; ".join(f"{t}: {', '.join(p) or '-'}" for t, p in rt.survey.items()) or "none",
-            minimap=rt.coverage.minimap(float(s.get("x", 0)), float(s.get("z", 0))),
-            frontier=rt.coverage.frontier(float(s.get("x", 0)), float(s.get("z", 0))), stall=st.get("stall", 0),
-            probes_todo=untried3d(st.get("probes_done", [])), recent=[e.get("subgoal") for e in st.get("log", [])[-4:]],
-            reflections=st.get("reflections", [])[-2:], bugs=[b["title"] for b in rt.bugs.bugs.values()],
-            max_actions=cfg.actions_per_decision * 2,
-            probe_help="; ".join(f"{k}: {v['why']}" for k, v in PROBES3D.items()))
+            return {"pending": {"tool": {"name": "explore", "steps": cfg.actions_per_decision}}, **count}
+        log = st.get("log", [])
+        menu = build_menu(teleports, rt.survey, rt.areas, done_tests, cfg.max_steps, rng,
+                          explore_ok=not log or log[-1].get("tool") != "explore")
+        fallback = menu[0]
+        rng.shuffle(menu)      # a small model may favour the first line: do not let the order choose for it
+        answer: dict[str, Any] = {}
         t_call = time.time()
-        try:
-            plan = rt.llm.json_chat(prompts.SYSTEM, user, [rt.obs.frame])
-        except Exception as err:
-            plan = {"tool": {"name": "explore", "steps": cfg.actions_per_decision},
-                    "reasoning": f"LLM error, exploring: {err}"[:200]}
-        tool = plan.get("tool") if isinstance(plan.get("tool"), dict) else {}
-        print(f"[step {st.get('step', 0)}/{cfg.max_steps}] {time.time() - t_call:4.1f}s  "
-              f"{(tool.get('name') or 'plan') + (':' + str(tool.get('test') or tool.get('at') or '') if tool else ''):<28} "
-              f"{(plan.get('subgoal') or '')[:60]}  | bugs so far: {len(rt.bugs.bugs)}", flush=True)
-        goals = list(st.get("goals", []))
-        if plan.get("subgoal") and (not goals or goals[-1] != plan["subgoal"]):
-            goals.append(plan["subgoal"])
-        # Visual bugs are filed only by look_around, which checks every claim; the decide step's "anomalies" are
-        # kept in the decision log but never filed (they had no check, and the model repeated earlier titles).
-        return {"pending": plan, "goals": goals[-10:], "decisions": st.get("decisions", 0) + 1}
+        if len(menu) == 1:
+            picked, by = menu[0], "only option"
+        elif cfg.choice == "random":
+            picked, by = rng.choice(menu), "random"
+        else:
+            tested: dict[str, int] = {}
+            for o in done_tests:
+                where = rt.areas.get(o.at or "", "normal start")
+                tested[where] = tested.get(where, 0) + 1
+            tested = {**{a: 0 for a in rt.areas.values()}, **tested}
+            user = prompts.CHOOSE.format(
+                mission=cfg.mission, step=st.get("step", 0), max_steps=cfg.max_steps,
+                areas=", ".join(f"{a} {n}" for a, n in tested.items()) or "none",
+                recent="; ".join(e.get("result", "") for e in log[-4:]) or "none",
+                bugs=[b["title"] for b in rt.bugs.bugs.values()], reflections=st.get("reflections", [])[-2:],
+                options="\n".join(f"{i}. {describe(o, rt.areas, sees)}" for i, o in enumerate(menu, 1)))
+            try:
+                reply = rt.llm.json_chat(prompts.SYSTEM, user)
+                answer = reply if isinstance(reply, dict) else {}
+            except Exception as err:
+                answer = {"error": str(err)[:200]}
+            i = read_choice(answer, len(menu))
+            picked, by = (fallback, "fallback") if i is None else (menu[i], "model")
+        done_tests.append(picked)
+        name = f"{picked.test or 'explore'}@{picked.at}"
+        print(f"[step {st.get('step', 0)}/{cfg.max_steps}] {time.time() - t_call:4.1f}s  {by:<9} {name:<48} "
+              f"| bugs so far: {len(rt.bugs.bugs)}", flush=True)
+        return {"pending": {"tool": picked.tool, "chosen_by": by, "reasoning": str(answer.get("why") or "")[:300],
+                            "error": answer.get("error"), "menu": [f"{o.test or 'explore'}@{o.at}" for o in menu],
+                            "picked": menu.index(picked) + 1}, **count}
 
     def act(st: AgentState) -> AgentState:
-        plan = st.get("pending") or {}
-        tool = plan.get("tool") if isinstance(plan.get("tool"), dict) else {}
+        plan = st["pending"]
+        tool = plan["tool"]
         before_cells, before_bugs = rt.coverage.size, len(rt.bugs.bugs)
-        steps, probes_done, did = st.get("step", 0), list(st.get("probes_done", [])), []
-        probe_spots = list(st.get("probe_spots", []))
-        inspected: list = []
-        name = tool.get("name")
-        repeated = False
-        if cfg.use_llm and (name == "explore" or (not tool and not plan.get("plan"))):
-            # Test plan first: a small model can choose "explore" over and over (v7.1: 0 probes in some runs), so
-            # while a probe has never run, explore means "run the next untried probe"; afterwards the model may
-            # explore every other decision, and the decisions between revisit probe/place pairs not tried yet.
-            todo = untried3d(probes_done)
-            last = (st.get("log") or [{}])[-1]
-            pairs = [(p, t) for p in PROBES3D for t in spots_for(p, teleports, rt.survey)
-                     if f"{p}@{t}" not in probe_spots and not PROBES3D[p].get("everywhere")]
-            if todo:
-                tool, name, repeated = {"name": "probe", "test": todo[0]}, "probe", True
-            elif last.get("tool") == "explore" and pairs:
-                used = {ps.split("@", 1)[1] for ps in probe_spots}
-                pairs.sort(key=lambda pt: pt[1] in used)   # places no probe has visited yet come first
-                tool, name, repeated = {"name": "probe", "test": pairs[0][0], "at": pairs[0][1]}, "probe", True
-        if name == "probe" and tool.get("test") in PROBES3D:
-            test = tool["test"]
-            spot = tool.get("at") if tool.get("at") in teleports else default_spot(test, teleports, rt.survey)
-            todo = untried3d(probes_done)
-            if test in probes_done and todo:
-                # Breadth first: every probe once before any probe runs again. With the survey a probe can fit
-                # many places, and v7 spent most of a run on collect_and_check at place after place.
-                repeated = True
-                test, spot = todo[0], default_spot(todo[0], teleports, rt.survey)
-            if f"{test}@{spot}" in probe_spots:
-                # The same probe in the same place teaches nothing new (a small model easily loops on one idea):
-                # try it somewhere else that fits, else the next untried probe, else explore.
-                repeated = True
-                others = [t for t in spots_for(test, teleports, rt.survey) if f"{test}@{t}" not in probe_spots]
-                todo = untried3d(probes_done)
-                # every probe has been tried: run one again where it fits but has not been run yet
-                elsewhere = [(p, t) for p in PROBES3D for t in spots_for(p, teleports, rt.survey)
-                             if f"{p}@{t}" not in probe_spots]
-                used = {ps.split("@", 1)[1] for ps in probe_spots}
-                elsewhere.sort(key=lambda pt: pt[1] in used)   # places no probe has visited yet come first
-                if others:
-                    spot = others[0]
-                elif todo:
-                    test, spot = todo[0], default_spot(todo[0], teleports, rt.survey)
-                elif elsewhere:
-                    test, spot = elsewhere[0]
-                else:
-                    name = "explore"
-                    tool = {"name": "explore", "steps": cfg.actions_per_decision * 3}
-        if name == "probe" and tool.get("test") in PROBES3D:
-            rt.reset(checkpoint=spot)  # no matching spot: start from the spawn, on calm ground
+        steps, did, inspected = st.get("step", 0), [], []
+        probes_done, probe_spots = list(st.get("probes_done", [])), list(st.get("probe_spots", []))
+        name, spot = tool["name"], tool.get("at")
+        if name == "probe":
+            rt.reset(checkpoint=spot)
             steps += 1
-            if test == "look_around":
+            if tool["test"] == "look_around":
                 did, steps, inspected = look_around(steps)
             else:
-                did = PROBES3D[test]["actions"]
+                did = PROBES3D[tool["test"]]["actions"]
                 steps = run_actions(did, steps)
-            if test not in probes_done:
-                probes_done.append(test)
-            probe_spots.append(f"{test}@{spot}")
-            tool = {**tool, "test": test, "at": spot}
-        elif name == "go_to" and tool.get("at") in teleports:
-            rt.reset(checkpoint=tool["at"])
-            steps += 1
-            did = [rt.explorer.act(rt.obs.state, rt.coverage) for _ in range(cfg.actions_per_decision)]
-            steps = run_actions(did, steps)
-        elif name == "explore" or not plan.get("plan"):
-            n = min(int(tool.get("steps", cfg.actions_per_decision) or cfg.actions_per_decision), 40)
-            for _ in range(n):
+            if tool["test"] not in probes_done:
+                probes_done.append(tool["test"])
+            probe_spots.append(f"{tool['test']}@{spot}")
+        else:
+            if "at" in tool:          # a chosen place; without one the explorer walks on from where it is
+                rt.reset(checkpoint=spot)
+                steps += 1
+            elif cfg.policy == "explorer_spread" and teleports and steps >= SPREAD_EVERY * (len(done_tests) + 1):
+                if not spread:
+                    spread.extend(rng.sample(teleports, len(teleports)))
+                rt.reset(checkpoint=spread[len(done_tests) % len(spread)])
+                done_tests.append(Option("explore", at=spread[len(done_tests) % len(spread)]))
+                steps += 1
+            for _ in range(tool["steps"]):
+                if steps >= cfg.max_steps:
+                    break
                 a = rt.explorer.act(rt.obs.state, rt.coverage)
                 did.append(a)
                 steps = run_actions([a], steps)
-                if steps >= cfg.max_steps:
-                    break
-        else:
-            for item in plan.get("plan") or []:
-                a = item.get("action") if isinstance(item, dict) else None
-                if a in actions_ok:
-                    did += [a] * max(1, min(int(item.get("repeat", 1) or 1), 8))
-            did = did[:cfg.actions_per_decision * 2] or [rt.explorer.act(rt.obs.state, rt.coverage)]
-            steps = run_actions(did, steps)
-        entry = {"step": steps, "subgoal": plan.get("subgoal"), "reasoning": plan.get("reasoning"),
-                 "anomalies": plan.get("anomalies") or [],
-                 "tool": name, "actions": did[:20], "new_cells": rt.coverage.size - before_cells,
-                 "new_bugs": len(rt.bugs.bugs) - before_bugs}
+        cells, bugs = rt.coverage.size - before_cells, len(rt.bugs.bugs) - before_bugs
+        label = f"{tool.get('test') or 'explore'}@{spot or 'normal start'}"
+        entry = {"step": steps, "tool": name, "actions": did[:20], "new_cells": cells, "new_bugs": bugs,
+                 "result": f"{label}: {bugs} new bugs, {cells} new cells",
+                 **{k: plan[k] for k in ("chosen_by", "reasoning", "menu", "picked") if k in plan}}
+        if plan.get("error"):
+            entry["error"] = plan["error"]
         if name == "probe":
-            entry["probe"] = f"{tool.get('test')}@{tool.get('at')}"
-            if tool.get("test") == "look_around":
+            entry["probe"] = f"{tool['test']}@{spot}"
+            entry["new_probe"] = probe_spots[-1] not in probe_spots[:-1]
+            if tool["test"] == "look_around":
                 entry["inspected"] = inspected   # the model's raw answers, kept for the report
-            entry["new_probe"] = len(probe_spots) > len(st.get("probe_spots", []))
-        if repeated:
-            entry["redirected"] = True
         return {"step": steps, "log": (st.get("log", []) + [entry])[-500:], "probes_done": probes_done,
                 "probe_spots": probe_spots}
 
@@ -374,23 +392,16 @@ def build_graph(rt: Runtime3D):
         return {"stall": 0 if progress else st.get("stall", 0) + 1, "done": st["step"] >= cfg.max_steps}
 
     def reflect(st: AgentState) -> AgentState:
-        text, tool, goals = "No progress; trying somewhere else.", {"name": "explore", "steps": 30}, st.get("goals", [])
+        text = "No progress lately; try other places."
         if cfg.use_llm and rt.llm is not None:
             try:
                 out = rt.llm.json_chat(prompts.SYSTEM, prompts.REFLECT.format(
-                    stall=st.get("stall", 0), mission=cfg.mission, state=_summary(rt.obs.state),
-                    recent=[e.get("subgoal") for e in st.get("log", [])[-5:]],
-                    probes_todo=untried3d(st.get("probes_done", []))))
-                text = out.get("reflection") or text
-                tool = out["tool"] if isinstance(out.get("tool"), dict) else tool
-                goals = goals + ([out["new_subgoal"]] if out.get("new_subgoal") else [])
+                    stall=st.get("stall", 0), mission=cfg.mission,
+                    recent="; ".join(e.get("result", "") for e in st.get("log", [])[-5:])))
+                text = str(out.get("reflection") or text)[:300]
             except Exception:
                 pass
-            todo = untried3d(st.get("probes_done", []))
-            if todo and not (tool.get("name") == "probe" and tool.get("test") in todo):
-                tool = {"name": "probe", "test": todo[0]}   # when stuck, run the next untried probe
-        return {"reflections": st.get("reflections", []) + [text], "stall": 0, "goals": goals,
-                "pending": {"tool": tool, "subgoal": "recover from stall"}}
+        return {"reflections": st.get("reflections", []) + [text], "stall": 0}
 
     def route(st: AgentState) -> str:
         if st.get("done"):
@@ -404,7 +415,7 @@ def build_graph(rt: Runtime3D):
     g.add_edge("decide", "act")
     g.add_edge("act", "assess")
     g.add_conditional_edges("assess", route, {"decide": "decide", "reflect": "reflect", "end": END})
-    g.add_edge("reflect", "act")
+    g.add_edge("reflect", "decide")
     return g.compile()
 
 

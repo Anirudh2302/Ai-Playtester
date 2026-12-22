@@ -134,3 +134,79 @@ def test_a_model_that_only_explores_still_runs_every_probe(tmp_path):
     bugs = json.loads(Path(summary["dir"], "bugs.json").read_text())
     found = {i for i in SEEDED_3D if any(SEEDED_3D[i][1](b) for b in bugs)}
     assert len(found) >= 8, found
+
+
+class PickingLLM(ExploringLLM):
+    """Always takes the last line of the menu it is offered."""
+
+    def json_chat(self, system, user, images=None):
+        if user.startswith("Mission:"):
+            return {"why": "last one", "choice": sum(line[:1].isdigit() for line in user.splitlines())}
+        return super().json_chat(system, user, images)
+
+
+def test_the_models_pick_is_the_test_that_runs(tmp_path):
+    cfg = RunConfig(bug_seed=[], max_steps=450, use_llm=True, out_dir=str(tmp_path))
+    summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg), llm=PickingLLM())
+    log = [json.loads(line) for line in Path(summary["dir"], "decisions.jsonl").read_text().splitlines()]
+    chosen = [e for e in log if e["chosen_by"] == "model"]
+    assert chosen and len(chosen) == summary["chosen_by_model"]
+    for e in chosen:
+        assert e["picked"] == len(e["menu"])
+        assert e["result"].startswith(e["menu"][-1].replace("@None", "@normal start"))
+
+
+def test_no_probe_takes_over_a_run_and_tests_spread_over_areas():
+    import random
+    from collections import Counter
+
+    from playtester.agent3d.planner import PROBE_SHARE, build_menu, cost
+
+    places = [f"{a} {i}" for a in ("cave", "forest", "town") for i in range(12)]
+    survey = {p: ["walk_into_walls"] for p in places}          # what one third-party game's survey was mostly like
+    areas = {p: p.split()[0] for p in places}
+    done, rng = [], random.Random(0)
+    for _ in range(25):
+        done.append(build_menu(places, survey, areas, done, 1000, rng, not done or done[-1].kind != "explore")[0])
+    probes = Counter(o.test for o in done if o.kind == "probe")
+    assert probes["walk_into_walls"] * cost("walk_into_walls") <= PROBE_SHARE * 1000
+    assert "door_without_key" not in probes                     # the survey saw nowhere it fits
+    walls = Counter(areas[o.at] for o in done if o.test == "walk_into_walls")
+    assert set(walls) == {"cave", "forest", "town"} and max(walls.values()) - min(walls.values()) <= 1
+
+
+class HeldEnv:
+    """The player is held still for `hold` steps, then (if ever) can walk again."""
+
+    actions = ["forward", "back", "left", "right", "turn_right"]
+
+    def __init__(self, hold, dies=False):
+        self.hold, self.dies = hold, dies
+
+    def reset(self, checkpoint=None):
+        self.t, self.x = 0, 0.0
+        return self.obs()
+
+    def step(self, action):
+        self.t += 1
+        self.x += self.t > self.hold
+        return self.obs()
+
+    def obs(self):
+        from playtester.env.base import Observation
+
+        return Observation(None, {"x": self.x, "y": 0, "z": 0, "yaw": 0, "grounded": True, "zone": "a", "fps": 60,
+                                  "dead": self.dies and 0 < self.t <= self.hold}, self.t)
+
+
+@pytest.mark.parametrize("hold,dies,stuck", [(10**6, False, True), (14, False, False), (30, True, False)])
+def test_stuck_is_reported_only_if_the_player_cannot_walk_away(hold, dies, stuck):
+    from playtester.agent3d.graph import Runtime3D
+
+    rt = Runtime3D(cfg=RunConfig(), env=HeldEnv(hold, dies))
+    rt.reset()
+    for a in ["forward", "left", "right", "back"] * 3:
+        rt.step_and_handle(a)
+    assert bool(rt.bugs.bugs) is stuck
+    assert bool(rt.dismissed) is (not stuck and not dies)
+    assert all(rt.verify(b, rt.cfg) for b in rt.bugs.bugs.values())

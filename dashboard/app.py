@@ -93,7 +93,8 @@ with detail:
         st.subheader("Agent decisions")
         dec = run.get("decisions") or []
         if dec:
-            st.dataframe(pd.DataFrame(dec)[["step", "subgoal", "tool", "reasoning", "new_cells", "new_bugs"]],
+            st.dataframe(pd.DataFrame(dec).reindex(columns=["step", "subgoal", "tool", "probe", "chosen_by", "reasoning", "new_cells",
+                                                                 "new_bugs"]).dropna(axis=1, how="all"),
                          hide_index=True, use_container_width=True, height=420)
         for r in run.get("reflections", [])[-5:]:
             st.info(r)

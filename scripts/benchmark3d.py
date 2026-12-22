@@ -1,5 +1,8 @@
 """Benchmark the 3D agent: recall and precision against the 12 seeded 3D bugs, per setup.
 
+Setups: random | explorer | explorer_spread (the explorer, moved to a new start point every 100 steps) |
+llm | llm_random (ablation: same menu of tests, but the pick is random instead of the model's).
+
     python scripts/benchmark3d.py --game mock --setups random,explorer,llm --runs 3
     python scripts/benchmark3d.py --game mock --level 2 --setups random,explorer --runs 3   # held-out map
     python scripts/benchmark3d.py --game Builds/City3D/City3D.exe --setups random,explorer,llm --runs 3
@@ -43,7 +46,8 @@ def main() -> None:
     for setup in a.setups.split(","):
         for run in range(a.runs):
             cfg = RunConfig(bug_seed=seeded, max_steps=a.steps, level=a.level, seed=run, out_dir=f"runs/benchmark3d/{setup}",
-                            use_llm=setup.startswith("llm"), policy="random" if setup == "random" else "explorer")
+                            use_llm=setup.startswith("llm"), policy=setup if setup in ("random", "explorer_spread") else "explorer",
+                            choice="random" if setup == "llm_random" else "model")
             if a.model:
                 cfg.llm_model = a.model
             t0 = time.time()
@@ -55,7 +59,7 @@ def main() -> None:
             bugs = json.loads(Path(summary["dir"], "bugs.json").read_text())
             row = {"setup": setup, "game": summary["game"], "run": run, "model": summary["llm"], "level": a.level, "seeded": len(seeded),
                    **score(bugs, seeded, a.level), "reproduced": summary["bugs_confirmed"],
-                   "coverage_cells": summary["coverage_tiles"], "steps": summary["steps"],
+                   "coverage_cells": summary["coverage_tiles"], "steps": summary["steps"], "chosen_by_model": summary.get("chosen_by_model", 0),
                    "llm_calls": summary["llm_usage"].get("calls", 0), "seconds": round(time.time() - t0, 1)}
             rows.append(row)
             print(row)

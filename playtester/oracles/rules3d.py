@@ -49,7 +49,8 @@ class OracleSuite3D:
             errors = s.get("errors") or ["game stopped responding"]
             for title in dict.fromkeys(error_title(e) for e in errors):   # one report per distinct error
                 out.append(Finding("crash", title, step, pos, zone,
-                                   {"errors": [e for e in errors if error_title(e) == title][:3]}))
+                                   {"errors": [e for e in errors if error_title(e) == title][:3],
+                                    "game_stopped": bool(s.get("crashed"))}))
 
         b = s.get("bounds")
         if b and not all(lo <= v <= hi for v, lo, hi in zip((x, y, z), b["min"], b["max"])):
@@ -95,6 +96,10 @@ class OracleSuite3D:
                 if len(self.death_steps) == 3:
                     out.append(Finding("softlock", "Death loop: player died 3 times right after respawning",
                                        step, pos, zone, {"deaths": s.get("deaths")}))
+
+        # a dead player lies still until the respawn, and is somewhere else after it: neither is being stuck
+        if s.get("dead") or any(ev.get("type") == "death" for ev in s.get("events", [])):
+            self.hist.clear()
 
         # stuck / softlock: several move inputs in a row, at least two headings, and no displacement
         if len(self.hist) == self.hist.maxlen and not s.get("paused") and all(st.get("grounded", True) for _, st in self.hist):
