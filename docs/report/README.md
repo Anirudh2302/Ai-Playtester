@@ -57,19 +57,19 @@ Prior work splits into agents that explore well but do not know what a bug is, a
 
 ### 2.1 Automated game testing
 
-Politowski et al. (2021) survey video game testing and find it still mostly manual, with automation limited to scripted checks and unit tests. Scripted bots are cheap and repeatable but break when a level changes, and they only find what their author expected.
+Politowski et al. (2021) survey video game testing and find that developers rely almost entirely on manual play-testing and the testers’ own knowledge. Scripted bots are cheap and repeatable but break when a level changes, and they only find what their author expected.
 
 ### 2.2 Reinforcement-learning explorers
 
-RL agents have been used to reach more of a game than scripts can. Zheng et al. (2019, Wuji) combine evolutionary search with deep RL to find bugs in commercial combat games. Bergdahl et al. (2020) at EA SEED use RL agents to find exploits and unreachable areas in 3D maps. Gordillo et al. (2021) add curiosity (Pathak et al., 2017) so agents seek novel states and raise coverage. These agents need a reward per game, and coverage is not the same as finding bugs: many bugs need a deliberate action, such as pausing in mid-air. This project uses a PPO explorer (Schulman et al., 2017) trained with Unity ML-Agents (Juliani et al., 2018) as one tool among several, not as the whole tester.
+RL agents have been used to reach more of a game than scripts can. Zheng et al. (2019, Wuji) combine evolutionary search with deep RL to find bugs in a simple game and two commercial ones. Bergdahl et al. (2020) at EA SEED use RL agents in first-person shooter maps to raise test coverage and find exploits. Gordillo et al. (2021) add curiosity (Pathak et al., 2017) so agents seek novel states and raise coverage. These agents need a reward per game, and coverage is not the same as finding bugs: many bugs need a deliberate action, such as pausing in mid-air. This project uses a PPO explorer (Schulman et al., 2017) trained with Unity ML-Agents (Juliani et al., 2018) as one tool among several, not as the whole tester.
 
 ### 2.3 LLM and VLM agents
 
-ReAct (Yao et al., 2023) interleaves reasoning with tool calls, Reflexion (Shinn et al., 2023) adds written lessons after failures, and Voyager (Wang et al., 2023) shows an LLM building and reusing skills in Minecraft. These designs inform the decide, act, assess and reflect loop here. Most such work uses large hosted models. This project deliberately uses a 4B open model on a laptop GPU (Qwen Team, 2025) to test whether the approach works under the constraints a studio would impose.
+ReAct (Yao et al., 2023) interleaves reasoning with tool calls, Reflexion (Shinn et al., 2023) adds written lessons after failures, and Voyager (Wang et al., 2024) shows an LLM building and reusing skills in Minecraft. These designs inform the decide, act, assess and reflect loop here. Most such work uses large hosted models. This project deliberately uses a 4B open model on a laptop GPU (Bai et al., 2025) to test whether the approach works under the constraints a studio would impose.
 
 ### 2.4 Vision for bug detection
 
-Taesiri et al. (2022) retrieve gameplay videos showing physics bugs with CLIP, and GlitchBench (Taesiri et al., 2024) shows that large multimodal models still miss many visual glitches. VLMs also hallucinate objects that are not there (Li et al., 2023), and LLMs often fail to correct themselves when asked to re-check (Huang et al., 2024). This project met both problems directly and answered them with a counterfactual check rather than self-verification.
+Taesiri et al. (2022) retrieve gameplay videos showing physics bugs with CLIP, and GlitchBench (Taesiri et al., 2024) shows that large multimodal models still miss many visual glitches: the best model tested, GPT-4V, scored 43.4%. VLMs also hallucinate objects that are not there (Li et al., 2023), and LLMs often fail to correct themselves when asked to re-check (Huang et al., 2024). This project met both problems directly and answered them with a counterfactual check rather than self-verification.
 
 ### 2.5 Test oracles
 
@@ -369,23 +369,23 @@ The most useful finding is a negative one: a tuned score of 1.0 fell to 0.28 on 
 
 ## References
 
-Compiled from memory, not looked up for this draft: check each entry’s details on Google Scholar before submission.
+Each entry was checked against its publisher's, conference's or arXiv page on 27 December 2026.
 
-- Bergdahl, J., Gordillo, C., Tollmar, K. and Gisslén, L. (2020) ‘Augmenting automated game testing with deep reinforcement learning’, *IEEE Conference on Games (CoG)*.
-- Gordillo, C., Bergdahl, J., Tollmar, K. and Gisslén, L. (2021) ‘Improving playtesting coverage via curiosity driven reinforcement learning agents’, *IEEE Conference on Games (CoG)*.
-- Huang, J., Chen, X., Mishra, S., Zheng, H.S., Yu, A.W., Song, X. and Zhou, D. (2024) ‘Large language models cannot self-correct reasoning yet’, *International Conference on Learning Representations (ICLR)*.
-- Juliani, A. et al. (2018) ‘Unity: a general platform for intelligent agents’, *arXiv:1809.02627*.
-- Li, Y., Du, Y., Zhou, K., Wang, J., Zhao, W.X. and Wen, J.-R. (2023) ‘Evaluating object hallucination in large vision-language models’, *EMNLP*.
-- Pathak, D., Agrawal, P., Efros, A.A. and Darrell, T. (2017) ‘Curiosity-driven exploration by self-supervised prediction’, *ICML*.
-- Politowski, C., Petrillo, F. and Guéhéneuc, Y.-G. (2021) ‘A survey of video game testing’, *IEEE/ACM International Conference on Automation of Software Test (AST)*.
-- Qwen Team (2025) *Qwen3-VL* model release and technical report. Alibaba Cloud.
-- Schulman, J., Wolski, F., Dhariwal, P., Radford, A. and Klimov, O. (2017) ‘Proximal policy optimization algorithms’, *arXiv:1707.06347*.
-- Shinn, N., Cassano, F., Gopinath, A., Narasimhan, K. and Yao, S. (2023) ‘Reflexion: language agents with verbal reinforcement learning’, *NeurIPS*.
-- Taesiri, M.R., Macklon, F. and Bezemer, C.-P. (2022) ‘CLIP meets GamePhysics: towards bug identification in gameplay videos using zero-shot transfer learning’, *Mining Software Repositories (MSR)*.
-- Taesiri, M.R. et al. (2024) ‘GlitchBench: can large multimodal models detect video game glitches?’, *CVPR*.
-- Wang, G. et al. (2023) ‘Voyager: an open-ended embodied agent with large language models’, *arXiv:2305.16291*.
-- Yao, S. et al. (2023) ‘ReAct: synergizing reasoning and acting in language models’, *ICLR*.
-- Zheng, Y. et al. (2019) ‘Wuji: automatic online combat game testing using evolutionary deep reinforcement learning’, *IEEE/ACM ASE*.
+- Bai, S. et al. (2025) ‘Qwen3-VL technical report’, arXiv:2511.21631.
+- Bergdahl, J., Gordillo, C., Tollmar, K. and Gisslén, L. (2020) ‘Augmenting automated game testing with deep reinforcement learning’, *2020 IEEE Conference on Games (CoG)*, pp. 600–603. doi:10.1109/CoG47356.2020.9231552.
+- Gordillo, C., Bergdahl, J., Tollmar, K. and Gisslén, L. (2021) ‘Improving playtesting coverage via curiosity driven reinforcement learning agents’, *2021 IEEE Conference on Games (CoG)*, pp. 1–8. doi:10.1109/CoG52621.2021.9619048.
+- Huang, J., Chen, X., Mishra, S., Zheng, H.S., Yu, A.W., Song, X. and Zhou, D. (2024) ‘Large language models cannot self-correct reasoning yet’, *International Conference on Learning Representations (ICLR 2024)*. arXiv:2310.01798.
+- Juliani, A. et al. (2018) ‘Unity: a general platform for intelligent agents’, arXiv:1809.02627.
+- Li, Y., Du, Y., Zhou, K., Wang, J., Zhao, W.X. and Wen, J.-R. (2023) ‘Evaluating object hallucination in large vision-language models’, *Proceedings of EMNLP 2023*, pp. 292–305. doi:10.18653/v1/2023.emnlp-main.20.
+- Pathak, D., Agrawal, P., Efros, A.A. and Darrell, T. (2017) ‘Curiosity-driven exploration by self-supervised prediction’, *Proceedings of the 34th International Conference on Machine Learning (ICML)*, PMLR 70, pp. 2778–2787.
+- Politowski, C., Petrillo, F. and Guéhéneuc, Y.-G. (2021) ‘A survey of video game testing’, *2nd IEEE/ACM International Conference on Automation of Software Test (AST)*, pp. 90–99. arXiv:2103.06431.
+- Schulman, J., Wolski, F., Dhariwal, P., Radford, A. and Klimov, O. (2017) ‘Proximal policy optimization algorithms’, arXiv:1707.06347.
+- Shinn, N., Cassano, F., Gopinath, A., Narasimhan, K. and Yao, S. (2023) ‘Reflexion: language agents with verbal reinforcement learning’, *Advances in Neural Information Processing Systems 36 (NeurIPS 2023)*.
+- Taesiri, M.R., Macklon, F. and Bezemer, C.-P. (2022) ‘CLIP meets GamePhysics: towards bug identification in gameplay videos using zero-shot transfer learning’, *19th International Conference on Mining Software Repositories (MSR)*, pp. 270–281. doi:10.1145/3524842.3528438.
+- Taesiri, M.R., Feng, T., Bezemer, C.-P. and Nguyen, A. (2024) ‘GlitchBench: can large multimodal models detect video game glitches?’, *Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)*, pp. 22444–22455.
+- Wang, G., Xie, Y., Jiang, Y., Mandlekar, A., Xiao, C., Zhu, Y., Fan, L. and Anandkumar, A. (2024) ‘Voyager: an open-ended embodied agent with large language models’, *Transactions on Machine Learning Research*. arXiv:2305.16291.
+- Yao, S., Zhao, J., Yu, D., Du, N., Shafran, I., Narasimhan, K. and Cao, Y. (2023) ‘ReAct: synergizing reasoning and acting in language models’, *International Conference on Learning Representations (ICLR 2023)*. arXiv:2210.03629.
+- Zheng, Y., Xie, X., Su, T., Ma, L., Hao, J., Meng, Z., Liu, Y., Shen, R., Chen, Y. and Fan, C. (2019) ‘Wuji: automatic online combat game testing using evolutionary deep reinforcement learning’, *34th IEEE/ACM International Conference on Automated Software Engineering (ASE)*. doi:10.1109/ASE.2019.00077.
 
 ## Appendix: reproducibility
 
