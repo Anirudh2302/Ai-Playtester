@@ -104,17 +104,18 @@ class SurveyLLM(ProbeLLM):
         return super().json_chat(system, user, images)
 
 
-@pytest.mark.parametrize("surveyed", [False, True])
-def test_survey_places_probes_on_a_map_whose_names_it_has_never_seen(tmp_path, surveyed):
+def test_survey_places_probes_on_a_map_whose_names_it_has_never_seen(tmp_path):
     from playtester.eval.ground_truth3d import seeded_3d
 
     seeded = seeded_3d(2)
     cfg = RunConfig(bug_seed=list(seeded), max_steps=450, use_llm=True, out_dir=str(tmp_path), level=2)
-    summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg), llm=SurveyLLM() if surveyed else ProbeLLM())
+    summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg), llm=SurveyLLM())
     bugs = json.loads(Path(summary["dir"], "bugs.json").read_text())
     found = {i for i in seeded if any(seeded[i][1](b) for b in bugs)}
-    placed = {5, 7, 10, 12}            # bugs only a probe run at the right place can find (without a survey: by luck)
-    assert (placed <= found) is surveyed, found
+    assert {5, 7, 10, 12} <= found, found            # bugs that need a test at the right place
+    log = [json.loads(line) for line in Path(summary["dir"], "decisions.jsonl").read_text().splitlines()]
+    ran = {e["probe"] for e in log if e.get("probe")}
+    assert {f"{tests[0]}@{place}" for place, tests in SurveyLLM.FITS.items()} <= ran
 
 
 class ExploringLLM:
@@ -396,3 +397,30 @@ def test_a_place_the_survey_saw_comes_before_the_models_later_guess():
     survey = {"fuel_pump": ["double_interact"]}
     assert spots_for("double_interact", places, survey, {"double_interact": "farm_sign"}) == ["fuel_pump", "farm_sign"]
     assert spots_for("double_interact", places, {}, {"double_interact": "farm_sign"}) == ["farm_sign"]
+
+
+def test_a_run_visits_new_places_before_going_back_to_one():
+    import random
+
+    from playtester.agent3d.planner import build_menu
+
+    places = [f"place {i}" for i in range(12)]
+    survey = {p: ["sweep_open_ground", "push_props"] for p in places[:2]}      # a survey that names only two places
+    done, rng = [], random.Random(0)
+    while len({o.at for o in done if o.at}) < len(places):
+        done.append(rng.choice(build_menu(places, survey, {}, done, 1000, rng, explore_ok=False)))
+    visits = [o.at for o in done if o.at]
+    assert len(visits) == len(set(visits))
+
+
+@pytest.mark.parametrize("seeded", [True, False])
+def test_the_tests_can_run_without_any_model(tmp_path, seeded):
+    from playtester.eval.ground_truth3d import seeded_3d
+
+    bugs = list(seeded_3d(2)) if seeded else []
+    cfg = RunConfig(bug_seed=bugs, max_steps=600, use_llm=False, policy="tests", out_dir=str(tmp_path), level=2)
+    summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg))
+    reports = json.loads(Path(summary["dir"], "bugs.json").read_text())
+    found = {i for i in bugs if any(seeded_3d(2)[i][1](b) for b in reports)}
+    assert (len(found) >= 8) if seeded else reports == []
+    assert summary["llm_usage"] == {} and not summary["chosen_by_model"]

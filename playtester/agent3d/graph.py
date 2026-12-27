@@ -437,7 +437,8 @@ def build_graph(rt: Runtime3D):
 
     def decide(st: AgentState) -> AgentState:
         count = {"decisions": st.get("decisions", 0) + 1}
-        if not cfg.use_llm or rt.llm is None:
+        no_model = not cfg.use_llm or rt.llm is None
+        if no_model and cfg.policy != "tests":
             return {"pending": {"tool": {"name": "explore", "steps": cfg.actions_per_decision}}, **count}
         log = st.get("log", [])
         menu = build_menu(teleports, rt.survey, rt.areas, done_tests, cfg.max_steps, rng,
@@ -448,7 +449,7 @@ def build_graph(rt: Runtime3D):
         t_call = time.time()
         if len(menu) == 1:
             picked, by = menu[0], "only option"
-        elif cfg.choice == "random":
+        elif cfg.choice == "random" or no_model:
             picked, by = rng.choice(menu), "random"
         else:
             tested: dict[str, int] = {}

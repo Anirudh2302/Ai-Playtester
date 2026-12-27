@@ -1,6 +1,7 @@
 """Benchmark the 3D agent: recall and precision against the 12 seeded 3D bugs, per setup.
 
 Setups: random | explorer | explorer_spread (the explorer, moved to a new start point every 100 steps) |
+tests (the QA tests at random, without any model: no survey, no vision) |
 llm | llm_random (ablation: same menu of tests, but the pick is random instead of the model's).
 
     python scripts/benchmark3d.py --game mock --setups random,explorer,llm --runs 3
@@ -46,7 +47,7 @@ def main() -> None:
     for setup in a.setups.split(","):
         for run in range(a.runs):
             cfg = RunConfig(bug_seed=seeded, max_steps=a.steps, level=a.level, seed=run, out_dir=f"runs/benchmark3d/{setup}",
-                            use_llm=setup.startswith("llm"), policy=setup if setup in ("random", "explorer_spread") else "explorer",
+                            use_llm=setup.startswith("llm"), policy=setup if setup in ("random", "explorer_spread", "tests") else "explorer",
                             choice="random" if setup == "llm_random" else "model")
             if a.model:
                 cfg.llm_model = a.model
