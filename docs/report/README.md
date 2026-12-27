@@ -296,9 +296,9 @@ By v6 the agent found all 12 bugs in every run on map 1, with precision 1.00, 13
 
 **Map 6** was the test of v9, whose tests walk until something stops them and which visits every place before going back to one. It found 51 of 60 bugs against 41 for v8.4 on the same map (0.85 against 0.68; an exact permutation test on the five runs gives p = 0.06). The change did what it was meant to: in none of v9’s nine misses did a test fail at the right place. The right test had not been run there before the steps ran out. That was also true of 17 of v8.4’s 19 misses, so more of the gain comes from visiting every place than from the longer walks.
 
-### 6.4 Does the model choose well?
+### 6.4 What the model’s choices are worth
 
-From v8 on, the same menu was also played with random picks, which isolates the model’s choice. From v9 on, the same tests were also played at random places with no model at all, which isolates everything the model does.
+The model does not choose better than chance. From v8 on, the same menu was also played with random picks, which isolates the model’s choice. From v9 on, the same tests were also played at random places with no model at all, which isolates everything the model does.
 
 | Map | Model picks | Random picks | Tests without a model |
 | --- | --- | --- | --- |
@@ -308,7 +308,7 @@ From v8 on, the same menu was also played with random picks, which isolates the 
 | 6 (v9, 5 runs each) | 0.85 | 0.93 | 0.88 |
 | 7 (v9, 5 runs each) | 0.63 | 0.63 | 0.55 |
 
-It does not. Random picks did about as well or better on four maps in a row. On map 6 the plain tests also found more of the bugs that a rule can check: 53 of 55, against 46 of 55 for the full agent. The model’s choices left some places untested, and in four of its nine misses there it had been offered the right test and passed it over.
+Random picks did about as well or better on four maps in a row. On map 6 the plain tests also found more of the bugs that a rule can check: 53 of 55, against 46 of 55 for the full agent. The model’s choices left some places untested, and in four of its nine misses there it had been offered the right test and passed it over.
 
 Map 7 was built to give the model its best chance. It is the same airfield with 30 start points instead of 15, so a run has time for only about half of them, and knowing where to look should pay off. The full agent did score higher than the tests alone (0.63 against 0.55), but only because it saw the missing texture. Of the other bugs both found 33 of 55, and so did random picks. The plan written before the runs said what this would mean: the model’s choice of test has no measured value in this project.
 
@@ -444,7 +444,7 @@ The most useful findings are negative ones. The model’s choices, which the des
 
 ## References
 
-Each entry was checked against its publisher's, conference's or arXiv page on 27 December 2026.
+Each entry was checked against its publisher’s, conference’s or arXiv page on 27 December 2026.
 
 - Bai, S. et al. (2025) ‘Qwen3-VL technical report’, arXiv:2511.21631.
 - Bergdahl, J., Gordillo, C., Tollmar, K. and Gisslén, L. (2020) ‘Augmenting automated game testing with deep reinforcement learning’, *2020 IEEE Conference on Games (CoG)*, pp. 600–603. doi:10.1109/CoG47356.2020.9231552.
