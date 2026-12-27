@@ -13,7 +13,8 @@ class Walk:
 
     Up to v8.4 every test walked a fixed distance, which happened to suit the start points of the first three maps. On
     the farm (map 4), with its targets further away, four of the nine tests stopped before reaching what they were
-    there to test. A walk always ends when the player is blocked, dies or is thrown or moved elsewhere."""
+    there to test. A walk always ends when the player is blocked, dies or is thrown or moved elsewhere. A player who
+    was blocked tries to use what is in the way and checks that there is a way back (graph.check_obstacle)."""
     until: str = "blocked"      # blocked | touch (any contact) | event (the game reports something) | death
     most: int = REACH           # give up after this many steps
     needed: bool = False        # skip the rest of the test if `until` did not happen
@@ -42,7 +43,7 @@ PROBES3D: dict[str, dict] = {
         "looks_like": "a small loose object on the ground: a box, barrel or crate",
         "why": "run into crates, barrels and other physics props; a bad mass or overlap launches the player",
         "near": ["crate", "barrel", "prop", "box"],
-        "actions": [Walk(until="touch")] + ["back"] * 2 + ["sprint"] * 3},
+        "actions": [Walk(until="touch"), "back"] + ["sprint"] * 3},
     "pause_while_moving": {
         "why": "pause mid-sprint and mid-jump, unpause, then check every direction still moves the player",
         "near": [],
@@ -52,7 +53,7 @@ PROBES3D: dict[str, dict] = {
         "looks_like": "a machine, terminal, screen or character you can use (often with a 'use' prompt)",
         "why": "use a machine, terminal or NPC several times in a row (stale item and double-use bugs)",
         "near": ["vending", "machine", "terminal", "npc", "shop"],
-        "actions": ["interact", "interact", Walk(), "interact", "interact", "interact"]},
+        "actions": ["interact", "interact", Walk(), "interact"]},
     "door_without_key": {
         "looks_like": "a door or a gate",
         "why": "try a locked door before collecting its key",

@@ -40,6 +40,7 @@ MASK_WORDS = ("grey", "gray", "placeholder", "mask", "center", "centre", "centra
 ESCAPE = (["back"] * 3 + ["left"] * 3 + ["right"] * 3 + ["forward"] * 3 + ["turn_right"]) * 2
 JUMPS = ["forward_jump", "forward", "turn_right"] * 8      # tried only when walking has failed
 ESCAPED = 1.5      # metres from where it seemed stuck
+WAYS_OUT = ["left", "right", "back"] * 2       # tried when the player cannot step back from what stopped a walk
 STILL = 0.1        # metres: a step that moved the player less than this was blocked
 THROWN = 3.0       # metres over the ground in one step: launched, respawned or teleported
 FALL_STEPS = 40        # extra steps when replaying a fall
@@ -368,7 +369,8 @@ def build_graph(rt: Runtime3D):
         return steps
 
     def walk_on(walk: Walk, steps: int) -> tuple[list[str], int, str | None]:
-        """Walk forward until something happens (probes.Walk). Returns the actions, the step count and what ended it."""
+        """Walk forward until something happens (probes.Walk) and check what was in the way.
+        Returns the actions, the step count and what ended the walk."""
         did, still, inside = [], 0, 0
         while len(did) < walk.most and steps < cfg.max_steps:
             before, resets = rt.obs.state, rt.resets
@@ -379,13 +381,28 @@ def build_graph(rt: Runtime3D):
             why = interrupted(before, rt.obs.state, walk.until)
             still = still + 1 if why == "still" else 0
             inside = inside + 1 if rt.obs.state.get("inside_geometry") else 0
+            if why == "touch" or still == 2:     # two in a row: the first step from standing can be a short one
+                checks, steps = check_obstacle(steps)
+                return did + checks, steps, "touch" if why == "touch" else "blocked"
             if why and why != "still":
                 return did, steps, why
-            if still == 2:                       # two in a row: the first step from standing can be a short one
-                return did, steps, "blocked"
             if inside == 3:
                 return did, steps, "inside"
         return did, steps, None
+
+    def check_obstacle(steps: int) -> tuple[list[str], int]:
+        """What a tester does with whatever stopped them: press "use" twice, then make sure there is a way back."""
+        resets = rt.resets
+        did = ["interact", "interact"]
+        steps = run_actions(did, steps)
+        if rt.resets == resets and steps < cfg.max_steps:
+            before = rt.obs.state
+            did = did + ["back"]
+            steps = run_actions(["back"], steps)
+            if rt.resets == resets and interrupted(before, rt.obs.state, "blocked") == "still":
+                did = did + WAYS_OUT
+                steps = run_actions(WAYS_OUT, steps)
+        return did, steps
 
     def run_test(parts: list, steps: int, spot: str | None) -> tuple[list[str], int]:
         """Run a probe's actions and walks. The test is over when the game had to be restarted."""

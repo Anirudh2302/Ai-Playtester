@@ -333,7 +333,7 @@ def test_every_test_reaches_its_bug_from_the_right_start_point(monkeypatch, leve
 class Corridor(HeldEnv):
     """Walk forward along x; `end` metres ahead is a wall, or water if `water`."""
 
-    actions = HeldEnv.actions + ["noop", "forward_jump"]
+    actions = HeldEnv.actions + ["noop", "forward_jump", "interact"]
 
     def __init__(self, end, water=False):
         super().__init__(hold=0)
@@ -354,13 +354,13 @@ class Corridor(HeldEnv):
 def test_a_walk_goes_on_until_the_player_is_blocked(monkeypatch, end):
     entry, _ = run_one_test(monkeypatch, Corridor(end), "squeeze_corners", "gap")
     steps = entry["step"] - 1 - 12                       # without the reset and the corner manoeuvre
-    assert steps == end / 0.5 + 2                          # two blocked steps tell it that it has arrived
+    assert steps == end / 0.5 + 2 + 3                      # two blocked steps, then use it twice and step back
 
 
 def test_waiting_for_a_respawn_needs_a_death_first(monkeypatch):
     drowned, _ = run_one_test(monkeypatch, Corridor(6.0, water=True), "die_and_respawn", "lake")
     dry, _ = run_one_test(monkeypatch, Corridor(6.0), "die_and_respawn", "lake")
-    assert drowned["step"] == 1 + 12 + 30 and dry["step"] == 1 + 14
+    assert drowned["step"] == 1 + 12 + 30 and dry["step"] == 1 + 14 + 3
 
 
 def test_guesses_skip_places_where_a_walk_met_nothing():
@@ -373,3 +373,17 @@ def test_guesses_skip_places_where_a_walk_met_nothing():
     offered = lambda empty: {o.at for o in build_menu(places, {}, {}, done, 1000, random.Random(0), False, empty=empty)}
     assert offered(set()) == set(places)
     assert offered({"two"}) == {"one", "three"}
+
+
+@pytest.mark.parametrize("bug,place,probe", [(7, "fuel_pump", "walk_into_walls"), (10, "tractor_shed", "push_props"),
+                                             (4, "woodshed", "walk_into_walls")])
+def test_any_walk_checks_what_stopped_it(monkeypatch, bug, place, probe):
+    """The machine, the door and the corner trap are also found by a test that was meant for something else."""
+    from playtester.eval.ground_truth3d import seeded_3d
+
+    found = {}
+    for bugs in ([bug], []):
+        env = open_game3d("mock", 0, RunConfig(bug_seed=bugs, level=4))
+        _, reports = run_one_test(monkeypatch, env, probe, place, level=4)
+        found[bool(bugs)] = [seeded_3d(4)[bug][1](b) for b in reports]
+    assert any(found[True]) and found[False] == []
