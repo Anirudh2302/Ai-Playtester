@@ -19,3 +19,23 @@ v8.4,llm,glitch-city-map6,1,ollama/qwen3-vl:4b-instruct,6,12,6,5 6 8 9 10 12,0.5
 v8.4,llm,glitch-city-map6,2,ollama/qwen3-vl:4b-instruct,6,12,9,1 2 5 6 8 9 10 11 12,0.75,9,1.0,8,110,600,25,69,146.6
 v8.4,llm,glitch-city-map6,3,ollama/qwen3-vl:4b-instruct,6,12,8,1 2 5 6 8 9 10 11,0.667,8,1.0,7,118,600,26,70,145.1
 v8.4,llm,glitch-city-map6,4,ollama/qwen3-vl:4b-instruct,6,12,8,2 5 6 8 9 10 11 12,0.667,9,1.0,8,132,600,27,71,148.5
+baseline,random,glitch-city-map6,0,none (random policy),6,12,1,6,0.083,1,1.0,1,27,600,0,0,56.3
+baseline,random,glitch-city-map6,1,none (random policy),6,12,1,6,0.083,1,1.0,1,13,600,0,0,52.3
+baseline,random,glitch-city-map6,2,none (random policy),6,12,1,6,0.083,1,1.0,1,17,600,0,0,59.9
+baseline,random,glitch-city-map6,3,none (random policy),6,12,1,6,0.083,1,1.0,1,29,600,0,0,77.0
+baseline,random,glitch-city-map6,4,none (random policy),6,12,1,6,0.083,1,1.0,1,4,600,0,0,50.7
+baseline,explorer,glitch-city-map6,0,none (explorer policy),6,12,0,,0.0,0,,0,138,600,0,0,45.0
+baseline,explorer,glitch-city-map6,1,none (explorer policy),6,12,0,,0.0,0,,0,128,600,0,0,45.0
+baseline,explorer,glitch-city-map6,2,none (explorer policy),6,12,3,5 8 11,0.25,4,1.0,4,155,600,0,0,207.8
+baseline,explorer,glitch-city-map6,3,none (explorer policy),6,12,4,5 8 11 12,0.333,6,1.0,6,147,600,0,0,117.2
+baseline,explorer,glitch-city-map6,4,none (explorer policy),6,12,2,3 8,0.167,2,1.0,2,136,600,0,0,78.2
+baseline,explorer_spread,glitch-city-map6,0,none (explorer_spread policy),6,12,0,,0.0,0,,0,138,600,0,0,45.9
+baseline,explorer_spread,glitch-city-map6,1,none (explorer_spread policy),6,12,1,4,0.083,1,1.0,1,132,607,0,0,53.7
+baseline,explorer_spread,glitch-city-map6,2,none (explorer_spread policy),6,12,0,,0.0,0,,0,142,600,0,0,46.0
+baseline,explorer_spread,glitch-city-map6,3,none (explorer_spread policy),6,12,2,2 12,0.167,2,1.0,2,126,600,0,0,57.1
+baseline,explorer_spread,glitch-city-map6,4,none (explorer_spread policy),6,12,2,3 8,0.167,2,1.0,2,152,600,0,0,69.5
+v9.3,llm-clean,glitch-city-map6,0,ollama/qwen3-vl:4b-instruct,6,0,0,,,0,,0,123,600,14,56,107.9
+v9.3,llm-clean,glitch-city-map6,1,ollama/qwen3-vl:4b-instruct,6,0,0,,,0,,0,125,600,13,55,115.9
+v9.3,llm-clean,glitch-city-map6,2,ollama/qwen3-vl:4b-instruct,6,0,0,,,0,,0,127,600,15,57,102.0
+v9.3,llm-clean,glitch-city-map6,3,ollama/qwen3-vl:4b-instruct,6,0,0,,,0,,0,119,600,14,56,102.8
+v9.3,llm-clean,glitch-city-map6,4,ollama/qwen3-vl:4b-instruct,6,0,0,,,0,,0,124,600,14,56,103.3
