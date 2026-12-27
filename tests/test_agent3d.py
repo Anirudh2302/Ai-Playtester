@@ -387,3 +387,12 @@ def test_any_walk_checks_what_stopped_it(monkeypatch, bug, place, probe):
         _, reports = run_one_test(monkeypatch, env, probe, place, level=4)
         found[bool(bugs)] = [seeded_3d(4)[bug][1](b) for b in reports]
     assert any(found[True]) and found[False] == []
+
+
+def test_a_place_the_survey_saw_comes_before_the_models_later_guess():
+    from playtester.agent3d.probes import spots_for
+
+    places = ["farm_sign", "fuel_pump", "stable"]
+    survey = {"fuel_pump": ["double_interact"]}
+    assert spots_for("double_interact", places, survey, {"double_interact": "farm_sign"}) == ["fuel_pump", "farm_sign"]
+    assert spots_for("double_interact", places, {}, {"double_interact": "farm_sign"}) == ["farm_sign"]
