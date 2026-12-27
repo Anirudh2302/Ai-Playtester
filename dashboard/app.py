@@ -104,6 +104,7 @@ with bench:
                 "precision = share of reports that are real seeded bugs. Details: `docs/evaluation/README.md`.")
     TITLES = {"benchmark3d_unity_farm": "3D held-out farm: agent v8.4 frozen before the map was built. Map 4 = new distances (main "
                                         "result), map 5 = the distances of maps 1-3",
+              "benchmark3d_unity_v93_dev": "3D: agent v9.3 on maps 1-5 (tuned on them); tests = the same tests with no AI model, -clean = no bugs",
               "benchmark3d_unity_v84": "3D: agent v8.4 on all three maps (tuned on them); llm_random = random picks, llm-clean = no bugs",
               "benchmark_unity_v2": "Level 1 (trained and tuned on), 12 seeded bugs",
               "benchmark_unity_level2": "Level 2 (held out: never trained or tuned on), 12 seeded bugs",

@@ -1,0 +1,7 @@
+version,setup,run,steps,seconds,llm_calls,chosen_by_model,coverage_cells,reports,real,false,replayed
+9.3,llm,0,1001,278.2,113,21,251,3,3,0,3
+9.3,llm,1,1000,259.8,114,22,244,3,3,0,3
+9.3,llm,2,1000,260.7,114,23,229,3,3,0,3
+9.3,tests,0,1000,108.5,0,0,243,3,3,0,3
+9.3,tests,1,1000,109.4,0,0,266,3,3,0,3
+9.3,tests,2,1000,106.1,0,0,258,3,3,0,2

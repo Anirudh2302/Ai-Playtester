@@ -452,3 +452,79 @@ agent and the map, the start points face their targets, and the bug types are th
 
 **Next.** Make the tests walk until they reach what they are looking at, instead of a fixed number of steps. The farm
 then becomes a development map, so the change needs another unseen map or game to be scored fairly.
+
+## Agent v9: tests that walk until they reach something (2026-12-27)
+
+The farm showed two faults in v8.4: four of the nine placed tests stopped walking before they reached what they were
+meant to test, and many places were never visited. Development used the farm (maps 4 and 5), so its scores below are
+**tuned, not held out**. All runs use 600 steps and 3 seeds per map.
+
+| Version | What changed | Map 4 | Map 5 |
+|---|---|---|---|
+| v8.4 | The farm test above (5 runs) | 0.767 | 0.733 |
+| v9.0 | A test walks until it is blocked, touches something, dies or an event happens, up to about 21 m | 0.806 | – |
+| v9.1 | Whatever stopped the walk is checked: use it twice, then step back | 0.833 | 0.722 |
+| v9.2 | What the model saw in a place counts before its later guess of the best place | 0.861 | 0.917 |
+| v9.3 | A run visits every place before it goes back to one | **0.972** | **0.972** |
+
+After v9.1 no test failed at the right place any more. In all 23 misses that were left the right place was never
+visited, or the right test was not picked there. That is what v9.2 and v9.3 change.
+
+On maps 1, 2 and 3, which earlier versions were tuned on, v9.3 found all 12 bugs in all 6 runs. On Chop Chop (3 runs with
+the model and 3 with `tests`, 1,000 steps) every run reported the same three errors that v8.4 found, none of the 18 reports
+was false, and nothing new turned up. Per-run rows: `chop_chop_v9_runs.csv`. The verdicts were made by Claude, as before.
+
+No version filed a report that did not match a planted bug, and the clean runs filed none. Per-run rows of v9.3:
+`benchmark3d_unity_v93_dev.csv`.
+
+**The same tests without a model.** v9 adds a setup called `tests`. It runs the same ten tests at the places the game
+lists, in random order, and never calls the model. On the farm it found every bug that a rule can detect in 6 of 6 runs
+(66 of 66). The agent with the model found 64 of those 66, plus the missing texture in 6 of 6 runs, and took 150 seconds
+per run instead of 86. So on a map this size the model adds the bug that only a picture shows, and **choosing where to
+test adds nothing measurable**. `tests` still depends on the hand-written tests and on the game's list of places.
+
+## Held-out test of v9: maps 6 and 7 (planned 2026-12-27, before the maps were drawn)
+
+This plan was committed before the maps existed. The maps and then the results go below it.
+
+**The agent.** v9 (v9.3) as committed in `86a2713`. No change to the agent, probes, prompts or rule checks until every run
+below is done.
+
+**What changed since v8.4.** A test now walks until something stops it instead of a fixed distance, and checks what
+stopped it. What the model saw in a place counts before its later guess of the best place. A run visits every place
+before it goes back to one.
+
+**The maps.** One new place with the same 12 bug types, in two versions:
+
+| Version | Start points | What it tests |
+|---|---|---|
+| **Map 6** (`-level 6`) | 15, as on the farm: 12 with something to find and 3 ordinary ones | A new place. **This is the main result** |
+| Map 7 (`-level 7`) | The same 15 and 15 more ordinary ones, so there are more places than a run has time to test | Whether the model's choice of place and test is worth anything |
+
+The distance from each start point to the thing it faces is drawn at random between 1.5 and 18 m with the seed `6`, in a
+script that is committed with the map. If a drawn spot is inside a wall or its line to the target is blocked, the next
+draw is used.
+
+**Runs.** 600 steps, `qwen3-vl:4b-instruct`, random seeds 0 to 4, 12 bugs on.
+
+| Setup | Map 6 | Map 7 |
+|---|---|---|
+| v9 | 5 | 5 |
+| v9 menu, random picks (the model still looks at every place) | 5 | 5 |
+| v9 tests at random places, no model at all (`tests`) | 5 | 5 |
+| v8.4 (`71fb6df`) | 5 | – |
+| Random player, explorer, `explorer_spread` | 5 each | – |
+| v9, no bugs switched on (every report is false) | 5 | 5 |
+
+- Every run counts. A run that crashes for a technical reason is repeated with the same seed, and that is reported.
+- The maps may only change if `check_game3d.py` shows that a planted bug cannot be triggered, before any agent run.
+
+**Expected.**
+1. v9 scores above v8.4 on map 6.
+2. On map 6 the setups `tests` and v9 score about the same, apart from the missing texture (bug 9), which only the
+   model can see. On the older maps the Python mock already showed this.
+3. On map 7 v9 scores above `tests`, because it can skip places where the model saw nothing to test. If it does not,
+   the model's choice of test has no measured value in this project.
+
+**Limits known in advance.** The maps are designed by Claude, which also wrote the agent, and the start points still
+face their target. The bug types are the ones the agent was built around.
