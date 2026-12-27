@@ -100,9 +100,11 @@ with detail:
             st.info(r)
 
 with bench:
-    st.markdown("12 seeded bugs, 3 runs per setup (5 on the farm), 1000 steps (2D) or 600 steps (3D). Recall = share of seeded bugs found; "
+    st.markdown("12 seeded bugs, 3 runs per setup (5 on the farm and the airfield), 1000 steps (2D) or 600 steps (3D). Recall = share of seeded bugs found; "
                 "precision = share of reports that are real seeded bugs. Details: `docs/evaluation/README.md`.")
-    TITLES = {"benchmark3d_unity_farm": "3D held-out farm: agent v8.4 frozen before the map was built. Map 4 = new distances (main "
+    TITLES = {"benchmark3d_unity_airfield": "3D held-out airfield: agent v9.3 frozen before the map was built. Map 6 = main result, map 7 = "
+                                            "twice as many places; tests = the same tests with no AI model",
+              "benchmark3d_unity_farm": "3D held-out farm: agent v8.4 frozen before the map was built. Map 4 = new distances (main "
                                         "result), map 5 = the distances of maps 1-3",
               "benchmark3d_unity_v93_dev": "3D: agent v9.3 on maps 1-5 (tuned on them); tests = the same tests with no AI model, -clean = no bugs",
               "benchmark3d_unity_v84": "3D: agent v8.4 on all three maps (tuned on them); llm_random = random picks, llm-clean = no bugs",

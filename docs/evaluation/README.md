@@ -547,3 +547,78 @@ the agent's tests look for ("door", "vending", "corner" and so on). The distance
 The 15th start point is the forecourt, where every run begins. The 15 extra start points of map 7 were drawn as well:
 any clear spot at least 8 m from the others, looking in a random direction (seed `7`). One of them, `cafe_south`, happens
 to look at the cafe. Both maps pass 31 of 31 game checks in the Python mock. The agent has not been tried on them there.
+
+### Results (2026-12-27)
+
+All 60 planned runs finished. None failed, none was repeated, and nothing in the agent or the maps was changed.
+Both maps passed 31 of 31 game checks on the Unity build first.
+
+![Recall on the airfield by setup](airfield_recall.png)
+
+| Setup (5 runs each) | **Map 6, 15 start points** | Map 7, 30 start points | Range, map 6 | Range, map 7 |
+|---|---|---|---|---|
+| Random | 0.083 | – | 0.08-0.08 | – |
+| Explorer | 0.150 | – | 0.00-0.33 | – |
+| `explorer_spread` | 0.083 | – | 0.00-0.17 | – |
+| LLM agent v8.4 | 0.683 | – | 0.50-0.83 | – |
+| v9 tests, no model (`tests`) | 0.883 | 0.550 | 0.83-0.92 | 0.42-0.75 |
+| v9 menu, random picks | 0.933 | 0.633 | 0.92-1.00 | 0.50-0.67 |
+| **LLM agent v9** | **0.850** | 0.633 | 0.75-0.92 | 0.50-0.75 |
+
+Every report in the seeded runs matched a planted bug. The 10 clean runs of v9 filed **no reports**. Per-run rows:
+`benchmark3d_unity_airfield.csv`.
+
+**The number to quote is 0.85 recall on an unseen map, with no false reports, and it should be quoted together with the
+0.88 of the same tests without a model.**
+
+**The three predictions**
+
+1. **v9 above v8.4 on map 6: yes.** 51 of 60 bugs against 41. With five runs each this is suggestive, not certain (exact
+   permutation test, p = 0.06).
+2. **`tests` and v9 about the same apart from bug 9: not quite.** Without bug 9, `tests` found 53 of 55 and v9 46 of 55
+   (p = 0.05). The model's choices cost a few bugs, because it left some places untested.
+3. **v9 above `tests` on map 7: only through bug 9.** The means are 0.633 and 0.550 (p = 0.37). Without the missing
+   texture both found 33 of 55, and random picks from v9's menu found 33 as well.
+
+So, as the plan said it would be judged: **the model's choice of test has no measured value in this project.** On four
+maps in a row (4 to 7) random picks from the same menu did about as well or better. What the model does add is sight:
+it found the missing texture in 10 of 10 runs, and no setup without it can. It costs about 60 to 90 seconds more per run.
+
+| Bug (finds in 5 runs) | v9, map 6 | Random picks, map 6 | `tests`, map 6 | v8.4, map 6 | v9, map 7 | Random picks, map 7 | `tests`, map 7 |
+|---|---|---|---|---|---|---|---|
+| 1 hole | 5 | 5 | 5 | 3 | 5 | 4 | 3 |
+| 2 invisible wall | 5 | 4 | 4 | 4 | 4 | 4 | 2 |
+| 3 building without colliders | 5 | 5 | 5 | 1 | 4 | 5 | 4 |
+| 4 corner trap | 3 | 5 | 4 | 0 | 3 | 1 | 4 |
+| 5 physics launch | 2 | 5 | 5 | 5 | 1 | 0 | 3 |
+| 6 input lock | 5 | 5 | 5 | 5 | 5 | 5 | 5 |
+| 7 machine crash | 4 | 5 | 5 | 0 | 0 | 0 | 2 |
+| 8 frame drop | 4 | 5 | 5 | 5 | 1 | 4 | 3 |
+| 9 missing texture | 5 | 5 | 0 | 5 | 5 | 5 | 0 |
+| 10 door without key | 5 | 5 | 5 | 5 | 5 | 5 | 3 |
+| 11 respawn under the map | 5 | 5 | 5 | 4 | 5 | 5 | 3 |
+| 12 coin not counted | 3 | 2 | 5 | 4 | 0 | 0 | 1 |
+
+### Why bugs were missed (worked out after the runs)
+
+**The walks are fixed.** In all 31 misses of v9 (9 on map 6, 22 on map 7) no test had run at the bug's place. So no test
+got there and stopped short, which is what this version set out to fix. The same is true of 17 of v8.4's 19 misses on
+map 6, so visiting every place once probably helped more than the longer walks did.
+
+**What is left is choice and time.** A run has room for 14 to 16 tests. On map 6 that nearly covers the 15 places, and
+4 of the 9 misses were tests the model was offered and passed over, three of them the crate at `cargo`. On map 7 it
+covers half the places, so everything depends on picking the right ones.
+
+**The survey misreads two places.** The model saw nothing but open ground at the ticket machine and at the coin, in
+all 10 runs over both maps. On map 7 the tests for them were never offered there, so v9 and random picks missed both bugs in
+every run. Looking first is meant to point the tests at the right places, and here it pointed away from two of them.
+
+**The mock was too optimistic.** On a crowded farm in the Python mock, looking first raised the share of the other 11
+bugs found from 0.59 to 0.69, even with random picks. On the real map 7 it was 0.60 with and without looking.
+
+**Small print.** Two v9 runs ended over 600 steps (630 and 641) and one `explorer_spread` run too (607), because the last test was
+allowed to finish. The limits listed in the plan still apply: Claude wrote both the agent and the maps, the start points
+face their targets, and the bug types are the ones the agent was built around.
+
+**Next.** Two options follow from this. Use the model only for what it is good at, looking, and let a plain schedule
+choose the tests. Or test whether a larger model reads the places better. Either needs another unseen map to be scored fairly.
