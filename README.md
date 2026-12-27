@@ -258,7 +258,8 @@ Where possible the 3D bugs are real engine faults, not faked symptoms.
 
 The 3D maps are JSON layouts that both Unity and the Python mock read: map 1 town centre (`city_layout.json`), map 2
 harbour (`city_layout2.json`), map 3 campus (`city_layout3.json`), maps 4 and 5 farm (`city_layout4.json`,
-`city_layout5.json`: the same farm with other start points), chosen with `-level N` / `--level N`.
+`city_layout5.json`: the same farm with other start points), maps 6 and 7 airfield (`city_layout6.json`,
+`city_layout7.json`: the same airfield with 15 more start points, both written by `scripts/make_map6.py`), chosen with `-level N` / `--level N`.
 
 ## Evaluation
 

@@ -528,3 +528,22 @@ draw is used.
 
 **Limits known in advance.** The maps are designed by Claude, which also wrote the agent, and the start points still
 face their target. The bug types are the ones the agent was built around.
+
+### The maps, drawn after the plan
+
+An airfield of 140 x 140 m, laid out by hand and written by `scripts/make_map6.py`. The place names avoid every keyword
+the agent's tests look for ("door", "vending", "corner" and so on). The distances came out of the draw like this:
+
+| Start point | Faces | Distance | Start point | Faces | Distance |
+|---|---|---|---|---|---|
+| runway | hole (bug 1) | 14.6 m | flight_board | missing texture (bug 9) | 14.0 m |
+| glider_meadow | invisible wall (bug 2) | 15.1 m | hangar | locked door (bug 10) | 7.7 m |
+| cafe | building without colliders (bug 3) | 9.5 m | reservoir | water, respawn (bug 11) | 14.2 m |
+| fuel_store | corner trap (bug 4) | 5.8 m | windsock | coin (bug 12) | 6.0 m |
+| cargo | launching crate (bug 5) | 1.5 m | control_tower | nothing wrong | 14.7 m |
+| ticket_counter | crashing machine (bug 7) | 12.4 m | bus_stop | nothing wrong | 13.5 m |
+| radar | frame-rate drop (bug 8) | 9.3 m | generator | nothing wrong | 8.3 m |
+
+The 15th start point is the forecourt, where every run begins. The 15 extra start points of map 7 were drawn as well:
+any clear spot at least 8 m from the others, looking in a random direction (seed `7`). One of them, `cafe_south`, happens
+to look at the cafe. Both maps pass 31 of 31 game checks in the Python mock. The agent has not been tried on them there.

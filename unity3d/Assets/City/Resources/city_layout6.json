@@ -1,0 +1,760 @@
+{
+ "_doc": "Glitch City layout, map 6 (held out: designed after agent v9.3 was frozen at 86a2713, never used to tune it), written by scripts/make_map6.py and shared by the Unity 3D city (unity3d/Assets/City) and the Python mock (playtester/env/mock3d.py). Metres, y up, yaw 0 faces +z. Rects are [x0, z0, x1, z1]. The control tower, the bus stop and the generator have no planted bug.",
+ "name": "Glitch City: airfield (map 6, held out)",
+ "size": [
+  140,
+  140
+ ],
+ "spawn": [
+  0,
+  0,
+  -4,
+  315
+ ],
+ "bad_respawn": [
+  0,
+  -8,
+  -4
+ ],
+ "bounds": {
+  "min": [
+   -70,
+   -5,
+   -70
+  ],
+  "max": [
+   70,
+   60,
+   70
+  ]
+ },
+ "kill_y": -15,
+ "boxes": [
+  {
+   "name": "wall_n",
+   "x0": -70,
+   "z0": 69,
+   "x1": 70,
+   "z1": 70,
+   "h": 3,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "wall_s",
+   "x0": -70,
+   "z0": -70,
+   "x1": 70,
+   "z1": -69,
+   "h": 3,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "wall_e",
+   "x0": 69,
+   "z0": -70,
+   "x1": 70,
+   "z1": 70,
+   "h": 3,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "wall_w",
+   "x0": -70,
+   "z0": -70,
+   "x1": -69,
+   "z1": 70,
+   "h": 3,
+   "kind": "building",
+   "mat": "concrete"
+  },
+  {
+   "name": "cafe",
+   "x0": 24,
+   "z0": 2,
+   "x1": 38,
+   "z1": 14,
+   "h": 5,
+   "kind": "building",
+   "mat": "brick",
+   "solid": false,
+   "bug": 3
+  },
+  {
+   "name": "hangar_n",
+   "x0": -60,
+   "z0": 24,
+   "x1": -46,
+   "z1": 26,
+   "h": 8,
+   "kind": "building",
+   "mat": "metal"
+  },
+  {
+   "name": "hangar_s",
+   "x0": -60,
+   "z0": 8,
+   "x1": -46,
+   "z1": 10,
+   "h": 8,
+   "kind": "building",
+   "mat": "metal"
+  },
+  {
+   "name": "hangar_back",
+   "x0": -62,
+   "z0": 8,
+   "x1": -60,
+   "z1": 26,
+   "h": 8,
+   "kind": "building",
+   "mat": "metal"
+  },
+  {
+   "name": "hangar_front",
+   "x0": -47,
+   "z0": 10,
+   "x1": -46,
+   "z1": 24,
+   "h": 6,
+   "kind": "door",
+   "mat": "metal_dark"
+  },
+  {
+   "name": "radar_tower",
+   "x0": 50,
+   "z0": -22,
+   "x1": 60,
+   "z1": -12,
+   "h": 11,
+   "kind": "building",
+   "mat": "metal"
+  },
+  {
+   "name": "control_tower",
+   "x0": -6,
+   "z0": 54,
+   "x1": 6,
+   "z1": 64,
+   "h": 14,
+   "kind": "building",
+   "mat": "plaster"
+  },
+  {
+   "name": "fuel_store_back",
+   "x0": -9.6,
+   "z0": -41,
+   "x1": -2.4,
+   "z1": -40.4,
+   "h": 2.6,
+   "kind": "building",
+   "mat": "brick"
+  },
+  {
+   "name": "fuel_store_side_w",
+   "x0": -9.6,
+   "z0": -40.4,
+   "x1": -9,
+   "z1": -37,
+   "h": 2.6,
+   "kind": "building",
+   "mat": "brick"
+  },
+  {
+   "name": "fuel_store_side_e",
+   "x0": -3,
+   "z0": -40.4,
+   "x1": -2.4,
+   "z1": -37,
+   "h": 2.6,
+   "kind": "building",
+   "mat": "brick"
+  },
+  {
+   "name": "bus_stop_back",
+   "x0": 62,
+   "z0": 16,
+   "x1": 62.6,
+   "z1": 24,
+   "h": 2.6,
+   "kind": "building",
+   "mat": "plaster"
+  },
+  {
+   "name": "bus_stop_side_n",
+   "x0": 58.6,
+   "z0": 23.4,
+   "x1": 62,
+   "z1": 24,
+   "h": 2.6,
+   "kind": "building",
+   "mat": "plaster"
+  },
+  {
+   "name": "bus_stop_side_s",
+   "x0": 58.6,
+   "z0": 16,
+   "x1": 62,
+   "z1": 16.6,
+   "h": 2.6,
+   "kind": "building",
+   "mat": "plaster"
+  },
+  {
+   "name": "cargo_pile",
+   "x0": -24,
+   "z0": -14.6,
+   "x1": -22.2,
+   "z1": -13,
+   "h": 1.4,
+   "kind": "crate",
+   "mat": "wood"
+  },
+  {
+   "name": "ticket_counter",
+   "x0": 3,
+   "z0": 20,
+   "x1": 4,
+   "z1": 21,
+   "h": 1.8,
+   "kind": "vending",
+   "mat": "vending"
+  },
+  {
+   "name": "generator",
+   "x0": -58,
+   "z0": -10,
+   "x1": -55.5,
+   "z1": -8,
+   "h": 1.5,
+   "kind": "building",
+   "mat": "metal"
+  },
+  {
+   "name": "meadow_unseen_fence",
+   "x0": -60,
+   "z0": -46,
+   "x1": -30,
+   "z1": -45,
+   "h": 3,
+   "kind": "collider_only",
+   "mat": "none",
+   "solid": false,
+   "bug": 2
+  },
+  {
+   "name": "plane_body",
+   "x0": 44,
+   "z0": 55,
+   "x1": 58,
+   "z1": 57.4,
+   "h": 2.6,
+   "kind": "building",
+   "mat": "metal"
+  },
+  {
+   "name": "plane_tail",
+   "x0": 56.4,
+   "z0": 55.8,
+   "x1": 58,
+   "z1": 56.6,
+   "h": 4.6,
+   "kind": "building",
+   "mat": "metal"
+  },
+  {
+   "name": "birch_1",
+   "x0": -56.3,
+   "z0": -38.3,
+   "x1": -55.7,
+   "z1": -37.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "birch_2",
+   "x0": -30.3,
+   "z0": -56.3,
+   "x1": -29.7,
+   "z1": -55.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "birch_3",
+   "x0": -48.3,
+   "z0": -54.3,
+   "x1": -47.7,
+   "z1": -53.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "birch_4",
+   "x0": -63.3,
+   "z0": -24.3,
+   "x1": -62.7,
+   "z1": -23.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "birch_5",
+   "x0": 11.7,
+   "z0": -60.3,
+   "x1": 12.3,
+   "z1": -59.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "birch_6",
+   "x0": 59.7,
+   "z0": -38.3,
+   "x1": 60.3,
+   "z1": -37.7,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "birch_7",
+   "x0": 45.7,
+   "z0": 23.7,
+   "x1": 46.3,
+   "z1": 24.3,
+   "h": 6,
+   "kind": "tree",
+   "mat": "bark"
+  },
+  {
+   "name": "windsock_pole",
+   "x0": 7.449999999999999,
+   "z0": -19.75,
+   "x1": 7.75,
+   "z1": -19.450000000000003,
+   "h": 6,
+   "kind": "lamp",
+   "mat": "metal_dark"
+  },
+  {
+   "name": "runway_lamp_1",
+   "x0": -40.15,
+   "z0": 51.35,
+   "x1": -39.85,
+   "z1": 51.65,
+   "h": 1,
+   "kind": "lamp",
+   "mat": "metal_dark"
+  },
+  {
+   "name": "runway_lamp_2",
+   "x0": -14.15,
+   "z0": 51.35,
+   "x1": -13.85,
+   "z1": 51.65,
+   "h": 1,
+   "kind": "lamp",
+   "mat": "metal_dark"
+  },
+  {
+   "name": "runway_lamp_3",
+   "x0": 39.85,
+   "z0": 51.35,
+   "x1": 40.15,
+   "z1": 51.65,
+   "h": 1,
+   "kind": "lamp",
+   "mat": "metal_dark"
+  },
+  {
+   "name": "forecourt_lamp",
+   "x0": 12.85,
+   "z0": -13.15,
+   "x1": 13.15,
+   "z1": -12.85,
+   "h": 5,
+   "kind": "lamp",
+   "mat": "metal_dark"
+  }
+ ],
+ "hole": {
+  "name": "runway_hole",
+  "rect": [
+   20,
+   39.5,
+   25,
+   44.5
+  ],
+  "bug": 1
+ },
+ "canal": [
+  24.0,
+  -66.0,
+  66.0,
+  -48.0
+ ],
+ "surfaces": [
+  {
+   "name": "grass",
+   "rect": [
+    -69,
+    -69,
+    69,
+    69
+   ],
+   "mat": "grass"
+  },
+  {
+   "name": "runway",
+   "rect": [
+    -66,
+    34,
+    66,
+    50
+   ],
+   "mat": "asphalt"
+  },
+  {
+   "name": "taxiway",
+   "rect": [
+    -46,
+    12,
+    -38,
+    34
+   ],
+   "mat": "asphalt"
+  },
+  {
+   "name": "access_lane",
+   "rect": [
+    0,
+    -69,
+    8,
+    -18
+   ],
+   "mat": "asphalt"
+  },
+  {
+   "name": "apron",
+   "rect": [
+    -38,
+    12,
+    16,
+    32
+   ],
+   "mat": "pavement"
+  },
+  {
+   "name": "forecourt",
+   "rect": [
+    -16,
+    -18,
+    16,
+    12
+   ],
+   "mat": "cobble"
+  },
+  {
+   "name": "cafe_terrace",
+   "rect": [
+    18,
+    -4,
+    44,
+    20
+   ],
+   "mat": "pavement"
+  },
+  {
+   "name": "radar_pad",
+   "rect": [
+    42,
+    -32,
+    68,
+    -4
+   ],
+   "mat": "pavement_dark"
+  },
+  {
+   "name": "tower_base",
+   "rect": [
+    -14,
+    52,
+    14,
+    68
+   ],
+   "mat": "pavement_dark"
+  },
+  {
+   "name": "hangar_floor",
+   "rect": [
+    -60,
+    10,
+    -46,
+    24
+   ],
+   "mat": "pavement_dark"
+  }
+ ],
+ "zones": [
+  {
+   "name": "fuel_store",
+   "rect": [
+    -9,
+    -40.4,
+    -3,
+    -37
+   ]
+  },
+  {
+   "name": "bus_stop",
+   "rect": [
+    58.6,
+    16.6,
+    62,
+    23.4
+   ]
+  },
+  {
+   "name": "reservoir",
+   "rect": [
+    24.0,
+    -66.0,
+    66.0,
+    -48.0
+   ]
+  },
+  {
+   "name": "forecourt",
+   "rect": [
+    -16,
+    -18,
+    16,
+    12
+   ]
+  },
+  {
+   "name": "runway",
+   "rect": [
+    -66,
+    32,
+    66,
+    52
+   ]
+  },
+  {
+   "name": "hangar",
+   "rect": [
+    -64,
+    6,
+    -42,
+    28
+   ]
+  },
+  {
+   "name": "cafe",
+   "rect": [
+    18,
+    -4,
+    44,
+    20
+   ]
+  },
+  {
+   "name": "radar",
+   "rect": [
+    42,
+    -32,
+    68,
+    -4
+   ]
+  },
+  {
+   "name": "glider_meadow",
+   "rect": [
+    -64,
+    -64,
+    -24,
+    -26
+   ]
+  },
+  {
+   "name": "control_tower",
+   "rect": [
+    -14,
+    52,
+    14,
+    68
+   ]
+  }
+ ],
+ "teleports": [
+  {
+   "name": "forecourt",
+   "x": 0,
+   "y": 0,
+   "z": -4,
+   "yaw": 315
+  },
+  {
+   "name": "runway",
+   "x": 5.41,
+   "y": 0,
+   "z": 42.0,
+   "yaw": 90
+  },
+  {
+   "name": "glider_meadow",
+   "x": -33.35,
+   "y": 0,
+   "z": -34.35,
+   "yaw": 225
+  },
+  {
+   "name": "cafe",
+   "x": 17.28,
+   "y": 0,
+   "z": -0.72,
+   "yaw": 45
+  },
+  {
+   "name": "fuel_store",
+   "x": -6.0,
+   "y": 0,
+   "z": -31.18,
+   "yaw": 180
+  },
+  {
+   "name": "cargo",
+   "x": -21.13,
+   "y": 0,
+   "z": -12.73,
+   "yaw": 225
+  },
+  {
+   "name": "ticket_counter",
+   "x": 3.5,
+   "y": 0,
+   "z": 7.56,
+   "yaw": 0
+  },
+  {
+   "name": "radar",
+   "x": 40.74,
+   "y": 0,
+   "z": -17.0,
+   "yaw": 90
+  },
+  {
+   "name": "flight_board",
+   "x": -22.0,
+   "y": 0,
+   "z": 7.96,
+   "yaw": 0
+  },
+  {
+   "name": "hangar",
+   "x": -38.34,
+   "y": 0,
+   "z": 17.0,
+   "yaw": 270
+  },
+  {
+   "name": "reservoir",
+   "x": 23.95,
+   "y": 0,
+   "z": -37.95,
+   "yaw": 135
+  },
+  {
+   "name": "windsock",
+   "x": 14.24,
+   "y": 0,
+   "z": -26.24,
+   "yaw": 315
+  },
+  {
+   "name": "control_tower",
+   "x": 0.0,
+   "y": 0,
+   "z": 39.27,
+   "yaw": 0
+  },
+  {
+   "name": "bus_stop",
+   "x": 45.06,
+   "y": 0,
+   "z": 20.0,
+   "yaw": 90
+  },
+  {
+   "name": "generator",
+   "x": -47.17,
+   "y": 0,
+   "z": -9.0,
+   "yaw": 270
+  }
+ ],
+ "coin": [
+  10.0,
+  -22.0
+ ],
+ "key": [
+  54.0,
+  30.0
+ ],
+ "billboard": [
+  -22.0,
+  22.0
+ ],
+ "vending_use": [
+  3.5,
+  20.5,
+  2.5
+ ],
+ "door_use": [
+  -46.5,
+  17,
+  3.0
+ ],
+ "vending_label": "Use ticket counter",
+ "door_label": "Open hangar",
+ "door_locked_label": "Hangar (locked)",
+ "player": {
+  "radius": 0.4,
+  "height": 1.8,
+  "walk": 4.0,
+  "sprint": 8.0,
+  "jump": 7.0,
+  "gravity": 20.0,
+  "turn": 45.0
+ },
+ "bugs": {
+  "1": "Hole in the runway floor collider",
+  "2": "Invisible wall in the glider meadow",
+  "3": "Cafe has no colliders",
+  "4": "Fuel store corner traps the player",
+  "5": "Cargo pile launches the player",
+  "6": "Pausing while sprinting locks input",
+  "7": "Ticket counter throws on second use",
+  "8": "Frame rate drop at the radar",
+  "9": "Missing shader on the flight board",
+  "10": "Hangar opens without the key",
+  "11": "Respawn point under the map",
+  "12": "Coin is not counted"
+ },
+ "bug_zones": {
+  "1": "runway",
+  "3": "cafe",
+  "4": "fuel_store",
+  "8": "radar",
+  "11": "forecourt"
+ }
+}
