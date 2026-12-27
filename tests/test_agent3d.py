@@ -295,3 +295,81 @@ def test_a_trap_that_only_jumping_leaves_is_reported_as_that():
     for a in ["forward", "left", "right", "back"] * 3:
         rt.step_and_handle(a)
     assert [b["title"] for b in rt.bugs.bugs.values()] == ["Player is trapped: only jumping gets out"]
+
+
+def run_one_test(monkeypatch, env, probe, place, level=1):
+    """Let the agent run a single test at a place, and return its log entry and the bugs it found."""
+    from playtester.agent3d import graph
+    from playtester.agent3d.planner import Option
+
+    monkeypatch.setattr(graph, "build_menu", lambda *a, **k: [Option("probe", probe, place)])
+    rt = graph.Runtime3D(cfg=RunConfig(max_steps=1000, level=level), env=env, llm=ProbeLLM())
+    rt.reset()
+    for state in graph.build_graph(rt).stream({"step": 0, "goals": [], "reflections": [], "log": []},
+                                              {"recursion_limit": 20}, stream_mode="values"):
+        if state.get("log"):
+            return state["log"][0], list(rt.bugs.bugs.values())
+
+
+TESTS_FOR = {1: "sweep_open_ground", 2: "sweep_open_ground", 3: "walk_into_walls", 4: "squeeze_corners", 5: "push_props",
+             7: "double_interact", 10: "door_without_key", 11: "die_and_respawn", 12: "collect_and_check"}
+
+
+@pytest.mark.parametrize("level", [1, 2, 3, 4, 5])
+def test_every_test_reaches_its_bug_from_the_right_start_point(monkeypatch, level):
+    """On the farm (map 4) four of these nine walked a fixed distance and stopped short, up to v8.4."""
+    from playtester.eval.bug_scripts3d import scripts_for
+    from playtester.eval.ground_truth3d import seeded_3d
+
+    missed = []
+    for bug, probe in TESTS_FOR.items():
+        cfg = RunConfig(bug_seed=[bug], level=level)
+        _, bugs = run_one_test(monkeypatch, open_game3d("mock", 0, cfg), probe, scripts_for(level)[bug][0], level)
+        if not any(seeded_3d(level)[bug][1](b) for b in bugs):
+            missed.append((bug, probe))
+    assert missed == []
+
+
+class Corridor(HeldEnv):
+    """Walk forward along x; `end` metres ahead is a wall, or water if `water`."""
+
+    actions = HeldEnv.actions + ["noop", "forward_jump"]
+
+    def __init__(self, end, water=False):
+        super().__init__(hold=0)
+        self.end, self.water = end, water
+
+    def step(self, action):
+        self.t += 1
+        self.x = min(self.end, self.x + 0.5 * (action in ("forward", "forward_jump")) - 0.5 * (action == "back"))
+        return self.obs()
+
+    def obs(self):
+        obs = super().obs()
+        obs.state["dead"] = self.water and self.x >= self.end
+        return obs
+
+
+@pytest.mark.parametrize("end", [2.0, 9.0, 17.0])
+def test_a_walk_goes_on_until_the_player_is_blocked(monkeypatch, end):
+    entry, _ = run_one_test(monkeypatch, Corridor(end), "squeeze_corners", "gap")
+    steps = entry["step"] - 1 - 12                       # without the reset and the corner manoeuvre
+    assert steps == end / 0.5 + 2                          # two blocked steps tell it that it has arrived
+
+
+def test_waiting_for_a_respawn_needs_a_death_first(monkeypatch):
+    drowned, _ = run_one_test(monkeypatch, Corridor(6.0, water=True), "die_and_respawn", "lake")
+    dry, _ = run_one_test(monkeypatch, Corridor(6.0), "die_and_respawn", "lake")
+    assert drowned["step"] == 1 + 12 + 30 and dry["step"] == 1 + 14
+
+
+def test_guesses_skip_places_where_a_walk_met_nothing():
+    import random
+
+    from playtester.agent3d.planner import Option, build_menu
+
+    places = ["one", "two", "three"]
+    done = [Option("probe", p, None) for p in PROBES3D]
+    offered = lambda empty: {o.at for o in build_menu(places, {}, {}, done, 1000, random.Random(0), False, empty=empty)}
+    assert offered(set()) == set(places)
+    assert offered({"two"}) == {"one", "three"}

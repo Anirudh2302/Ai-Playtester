@@ -11,14 +11,14 @@ import random
 from collections import Counter
 from dataclasses import dataclass
 
-from .probes import PROBES3D, spots_for
+from .probes import PROBES3D, Walk, spots_for
 
 MENU_SIZE = 6
 PROBE_SHARE = 0.3       # no probe may use more than this share of the run's steps
 EXPLORE_SHARE = 0.2     # nor may exploring, while there are still tests to run
 LONG_WALK = 0.12        # one walk, as a share of the run: far enough to reach the edge of a map
 MIN_WALK = 40
-QUICK = 25              # steps: a test this short is worth trying at places it may not fit
+QUICK = 30              # steps: a test this short is worth trying at places it may not fit
 
 
 @dataclass(frozen=True)
@@ -36,13 +36,16 @@ class Option:
 
 
 def cost(probe: str) -> int:
-    return len(PROBES3D[probe]["actions"]) + 1      # one step for the reset
+    """What a test usually costs. A walk ends when something stops it, typically at a third of its limit."""
+    return 1 + sum(a.most // 3 if isinstance(a, Walk) else 1 for a in PROBES3D[probe]["actions"])   # 1 for the reset
 
 
 def build_menu(teleports: list[str], survey: dict[str, list[str]], areas: dict[str, str], done: list[Option],
                max_steps: int, rng: random.Random, explore_ok: bool = True,
-               best: dict[str, str] | None = None) -> list[Option]:
-    """The tests worth offering now, best first. `areas` maps a place to its zone (the place itself if unknown)."""
+               best: dict[str, str] | None = None, spent: dict[str, int] | None = None,
+               empty: set[str] | None = None) -> list[Option]:
+    """The tests worth offering now, best first. `areas` maps a place to its zone (the place itself if unknown);
+    `spent` is how many steps each probe has really used so far, `empty` the places where a walk met nothing."""
     probes = Counter(o.test for o in done if o.kind == "probe")
     area = lambda t: areas.get(t, t)
     used_areas = Counter(area(o.at) for o in done if o.at)
@@ -50,6 +53,7 @@ def build_menu(teleports: list[str], survey: dict[str, list[str]], areas: dict[s
     ran = {(o.test, o.at) for o in done if o.kind == "probe"}
     walk = max(MIN_WALK, int(LONG_WALK * max_steps))
     walked = sum(o.steps for o in done if o.kind == "explore")
+    affordable = lambda p: ((spent or {}).get(p, probes[p] * cost(p)) + cost(p)) <= PROBE_SHARE * max_steps
 
     untried = []
     for p, v in PROBES3D.items():
@@ -64,13 +68,14 @@ def build_menu(teleports: list[str], survey: dict[str, list[str]], areas: dict[s
     else:
         pairs = [(i, Option("probe", p, t)) for p, v in PROBES3D.items() if not v.get("everywhere")
                  for i, t in enumerate(spots_for(p, teleports, survey, best))
-                 if (p, t) not in ran and (probes[p] + 1) * cost(p) <= PROBE_SHARE * max_steps]
+                 if (p, t) not in ran and affordable(p)]
         pairs.sort(key=lambda io: (used_places[io[1].at], used_areas[area(io[1].at)], probes[io[1].test], io[0]))
         # The survey's view of a place misses things, so quick tests are also offered where nothing pointed to them:
         # v8.3 offered the corner test only at the one place the model had guessed, and it guessed wrong.
         quick = [Option("probe", p, t) for p, v in PROBES3D.items() if v["near"] and cost(p) <= QUICK
                  for t in teleports if t not in spots_for(p, teleports, survey, best) and (p, t) not in ran
-                 and (probes[p] + 1) * cost(p) <= PROBE_SHARE * max_steps]
+                 and t not in (empty or ())
+                 and affordable(p)]
         rng.shuffle(quick)
         quick.sort(key=lambda o: (used_places[o.at], used_areas[area(o.at)], probes[o.test]))
         tests, per_probe, places = [], Counter(), set()
