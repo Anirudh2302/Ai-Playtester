@@ -11,8 +11,9 @@ replaying the inputs, and writes a bug report**. The decision maker is a small v
 build ever leaves the machine.
 
 It is tested on two original Unity games with 12 seeded bugs each: a 2D platformer and a 3D world with several maps.
-**Frozen before the map existed, the agent found 77% of the seeded bugs on an unseen 3D map with zero false
-reports**, against 8% for random play and 17% for the best explorer without a model.
+**Frozen before the map existed, the agent found 85% of the seeded bugs on an unseen 3D map with zero false
+reports**, against 8% for random play and 15% for the best explorer. The same tests run without the model found 88%: the
+tests and checks do most of the work, and the model adds the visual bug that no rule can see.
 
 | | |
 | --- | --- |
@@ -37,7 +38,7 @@ reports**, against 8% for random play and 17% for the best explorer without a mo
 
 ## Results at a glance
 
-Recall = share of the 12 seeded bugs found per run (mean of 3 runs, 5 on the farm). "Held out" = a map or level built after the
+Recall = share of the 12 seeded bugs found per run (mean of 3 runs, 5 on the farm and the airfield). "Held out" = a map or level built after the
 agent's code was frozen, with a new layout and new place names. Precision was 1.00 on every held-out test.
 
 | Test | Random | Coverage explorer | RL explorer | **LLM agent** |
@@ -48,9 +49,11 @@ agent's code was frozen, with a new layout and new place names. Precision was 1.
 | 3D map 2 (held out, agent v6) | 0.08 | 0.08 | – | **0.28** |
 | 3D map 3 (held out, agent v7.2, familiar distances) | 0.08 | 0.14 | – | **0.83** |
 | 3D map 4, farm (held out, agent v7.2) | 0.08 | 0.08 | – | **0.58** |
-| **3D map 4, farm (held out, agent v8.4)** | 0.08 | 0.08 | – | **0.77** |
+| 3D map 4, farm (held out, agent v8.4) | 0.08 | 0.08 | – | **0.77** |
+| 3D map 6, airfield (held out, agent v8.4) | 0.08 | 0.15 | – | **0.68** |
+| **3D map 6, airfield (held out, agent v9)** | 0.08 | 0.15 | – | **0.85** |
 
-![Recall on the unseen farm by setup](docs/evaluation/farm_recall.png)
+![Recall on the unseen airfield by setup](docs/evaluation/airfield_recall.png)
 
 The drop to 0.28 on the first held-out 3D map showed that hand-written place names had been choosing where each test
 ran. Agent v7.2 fixes that by asking the vision model which tests fit each place, and it scored 0.83 on a third map
@@ -64,11 +67,19 @@ agent's tests are fixed walks. On the farm, with new distances, v7.2 fell to 0.5
 the vision model, and 5 of the LLM agent's 17 reports were false. Details:
 [docs/evaluation](docs/evaluation/README.md#a-real-third-party-game-chop-chop-2026-12-21).
 
-**Agent v8.4 (current)** was built from those runs. The model now picks each test from a menu, and "stuck" is checked
-before it is reported. On Chop Chop, 0 of its 9 reports were false. On the three 3D maps it was tuned on, it averages
-0.92 recall. On the unseen farm it scored 0.77, with no reports in 10 clean runs. Random picks from the same menu scored
-0.75, so the menu and the checks do the work, not the model's choice of test. Details:
-[the farm test](docs/evaluation/README.md#held-out-test-of-v84-the-farm-planned-2026-12-22-before-any-run).
+**Agent v8.4** was built from those runs. The model picks each test from a menu, and "stuck" is checked before it is
+reported. On Chop Chop, 0 of its 9 reports were false. It scored 0.77 on the unseen farm, where some tests stopped
+walking before they reached their target
+([the farm test](docs/evaluation/README.md#held-out-test-of-v84-the-farm-planned-2026-12-22-before-any-run)).
+
+**Agent v9 (current)** walks until something stops it and visits every place before going back to one. On the unseen
+airfield it scored 0.85, against 0.68 for v8.4, with no reports in 10 clean runs. On Chop Chop its 9 reports were all
+real.
+
+**What the model is worth.** On the airfield, random picks from the same menu scored 0.93 and the same tests without any
+model 0.88, so the model's choice of test does not help. Its eyes do: it found the missing texture in 10 of 10 runs, and
+nothing without it can. With twice as many places to check (map 7) every setup fell to 0.55 to 0.63. Details:
+[the airfield test](docs/evaluation/README.md#held-out-test-of-v9-maps-6-and-7-planned-2026-12-27-before-the-maps-were-drawn).
 
 ## How it works
 
@@ -131,7 +142,7 @@ reporting for free.
 | **Dashboard** | Streamlit, pandas | Runs, bug board, clips, decisions, benchmark charts |
 | | Streamlit Community Cloud | Public hosting of the dashboard |
 | **Web demo** | Vercel | Static hosting of the WebGL build in `web/`, deployed on every push to `main` |
-| **Testing and CI** | pytest (92 tests) | Agent, oracles, protocol, replay and 3D agent tests on the mock games |
+| **Testing and CI** | pytest (131 tests) | Agent, oracles, protocol, replay and 3D agent tests on the mock games |
 | | GitHub Actions | Tests plus a no-LLM smoke playtest on every push |
 | | `scripts/check_game3d.py` | 31 conformance, determinism and seeded-bug checks for any 3D build |
 | **Video** | ffmpeg (or imageio-ffmpeg), Pillow | Editing the demo video from a recorded run |
@@ -172,16 +183,21 @@ tests/                 pytest suite
 
 ### 1. Quick start, no Unity and no GPU
 
-Runs the agent's explorer and oracles on the built-in Python copy of the 2D level.
+Runs on the built-in Python copies of the games. Tested on Windows and Linux with Python 3.10 to 3.13; macOS has not
+been tried.
 
 ```bash
-python -m venv .venv && source .venv/bin/activate     # Windows: conda create -n playtester python=3.10
+git clone https://github.com/Anirudh2302/Ai-Playtester && cd Ai-Playtester
+python -m venv .venv && source .venv/bin/activate     # Windows: conda create -n playtester python=3.10, then conda activate playtester
 pip install -e ".[dev]"
-pytest -q
-playtest --no-llm --bugs 1,2,3,4,5,6,8 --steps 1500
-playtest --game3d mock --no-llm --steps 600            # the 3D mock town
+pytest -q                                             # about a minute
+playtest --no-llm --bugs 1,2,3,4,5,6,8 --steps 1500   # 2D level
+playtest --game3d mock --level 6 --no-llm --policy tests --bugs 1,2,3,4,5,6,7,8,9,10,11,12 --steps 600   # 3D airfield
+pip install -r dashboard/requirements.txt
 streamlit run dashboard/app.py
 ```
+
+Each run prints a summary and writes its bug reports to the `runs/` folder.
 
 ### 2. With the local model
 
@@ -192,8 +208,9 @@ ollama pull qwen3-vl:4b-instruct
 playtest --bugs 1,2,4,5,8 --steps 600                  # 2D mock level with the LLM agent
 ```
 
-Use the `-instruct` tag: the plain `qwen3-vl:4b` tag is the slower thinking variant. Copy `.env.example` to `.env`
-to change provider or model.
+All results here come from a laptop graphics card with 8 GB of memory. Use the `-instruct` tag: the plain `qwen3-vl:4b`
+tag is the slower thinking variant. If the log says `LLM error, using explorer`, Ollama is not running or the model is
+missing, and the run goes on without the model. Copy `.env.example` to `.env` to change provider or model.
 
 ### 3. The 2D Unity game (Glitch Garden)
 
@@ -225,9 +242,9 @@ playtest --game3d unity3d/Builds/Windows/GlitchCity.exe --steps 600
 ```bash
 # 2D, held-out level 2
 python scripts/benchmark.py --build Builds/Windows/GlitchGarden.exe --level 2 --setups random,explorer,rl,llm,llm-heuristic --runs 3
-# 3D, held-out map 3, then the clean build (every report is a false positive)
-python scripts/benchmark3d.py --game unity3d/Builds/Windows/GlitchCity.exe --level 3 --setups random,explorer,llm --runs 3 --steps 600
-python scripts/benchmark3d.py --game unity3d/Builds/Windows/GlitchCity.exe --level 3 --setups llm --runs 3 --steps 600 --clean
+# 3D, held-out airfield (map 6), then the clean build (every report is a false positive)
+python scripts/benchmark3d.py --game unity3d/Builds/Windows/GlitchCity.exe --level 6 --setups random,explorer,tests,llm --runs 5 --steps 600
+python scripts/benchmark3d.py --game unity3d/Builds/Windows/GlitchCity.exe --level 6 --setups llm --runs 5 --steps 600 --clean
 ```
 
 ### 6. Add the SDK to your own Unity game
@@ -258,11 +275,12 @@ Where possible the 3D bugs are real engine faults, not faked symptoms.
 
 The 3D maps are JSON layouts that both Unity and the Python mock read: map 1 town centre (`city_layout.json`), map 2
 harbour (`city_layout2.json`), map 3 campus (`city_layout3.json`), maps 4 and 5 farm (`city_layout4.json`,
-`city_layout5.json`: the same farm with other start points), chosen with `-level N` / `--level N`.
+`city_layout5.json`: the same farm with other start points), maps 6 and 7 airfield (`city_layout6.json`,
+`city_layout7.json`: the same airfield with 15 more start points, both written by `scripts/make_map6.py`), chosen with `-level N` / `--level N`.
 
 ## Evaluation
 
-3 runs per setup (5 on the farm), 1,000 steps (2D) or 600 steps (3D), on one RTX 4070 Laptop GPU. Every per-run row is in
+3 runs per setup (5 on the farm and the airfield), 1,000 steps (2D) or 600 steps (3D), on one RTX 4070 Laptop GPU. Every per-run row is in
 `docs/evaluation/*.csv`, and the dashboard shows them all.
 
 ![3D recall by agent version](docs/report/recall_by_round.png)
@@ -275,7 +293,10 @@ harbour (`city_layout2.json`), map 3 campus (`city_layout3.json`), maps 4 and 5 
   v7.2, frozen at commit `96271d5`, scored 0.83 (0.83, 0.75, 0.92) on map 3, built afterwards.
 - **3D held out, new distances:** v8.4, frozen at `71fb6df`, scored 0.77 on the farm, built afterwards with new distances
   from start point to target. v7.2 scored 0.58 there, and 0.83 again when the farm used the old distances.
-- **Main weakness:** the tests are fixed walks. On the farm four of nine stop before they reach their bug.
+- **3D held out, longer walks:** v9, frozen at `86a2713`, scored 0.85 on the airfield, built afterwards with distances
+  drawn at random. v8.4 scored 0.68 there. In none of v9's 31 misses on the two airfield maps did a test stop short:
+  the right test had not been run at that place.
+- **Main weakness:** choosing. A run has time for 14 to 16 tests, and the model's picks are no better than random ones.
 - **Also weak:** spatial judgement from one view. The survey reads the map-3 stairwell as "a paved street".
   v7.2 never found the corner trap there; v8.4 finds it in 2 of 3 runs by also trying quick tests at unlikely places.
 
@@ -300,6 +321,8 @@ Full analysis and threats to validity: [docs/evaluation](docs/evaluation/README.
 | 2026-12-21 | First third-party game, Chop Chop: 4 real errors from 3 causes, 5 false reports |
 | 2026-12-22 | Agent v8 to v8.4: the model picks its tests, "stuck" is checked; no false reports in the last 24 runs |
 | 2026-12-22 | Held-out farm map, plan published first: v8.4 recall 0.77, v7.2 0.58, no false reports in 10 clean runs |
+| 2026-12-27 | Agent v9: tests walk until they reach something, every place is visited once; frozen at `86a2713` |
+| 2026-12-27 | Held-out airfield map: v9 recall 0.85, v8.4 0.68, the same tests without a model 0.88 |
 
 The commit log on `main` follows the same order.
 

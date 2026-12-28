@@ -45,10 +45,11 @@ def test_seeded_bug_is_caught_only_when_on(bug_id):
     assert found_clean == [], found_clean   # clean build: no findings at all
 
 
-@pytest.mark.parametrize("level,landmark", [(2, "pier"), (3, "boardwalk"), (4, "sheep_pen"), (5, "sheep_pen")])
+@pytest.mark.parametrize("level,landmark", [(2, "pier"), (3, "boardwalk"), (4, "sheep_pen"), (5, "sheep_pen"),
+                                            (6, "runway"), (7, "runway")])
 @pytest.mark.parametrize("bug_id", sorted(SCRIPTS))
 def test_held_out_map_bug_is_caught_only_when_on(bug_id, level, landmark):
-    """Maps 2 (harbour district), 3 (campus) and 4/5 (farm): same bug types at new places, scored with their own zone names."""
+    """Maps 2 (harbour), 3 (campus), 4/5 (farm) and 6/7 (airfield): same bug types, scored with their own zone names."""
     from playtester.eval.bug_scripts3d import scripts_for
     from playtester.eval.ground_truth3d import seeded_3d
 
@@ -73,6 +74,18 @@ def test_map_5_is_map_4_with_other_start_points():
     assert [t["yaw"] for t in farm["teleports"]] == [t["yaw"] for t in near["teleports"]]
     moved = {"_doc", "name", "teleports"}
     assert {k: v for k, v in farm.items() if k not in moved} == {k: v for k, v in near.items() if k not in moved}
+
+
+def test_map_7_is_map_6_with_more_start_points():
+    import json
+
+    from playtester.env.mock3d import layout_path
+
+    few, many = (json.loads(layout_path(n).read_text()) for n in (6, 7))
+    assert len(few["teleports"]) == 15 and len({t["name"] for t in many["teleports"]}) == 30
+    assert many["teleports"][:15] == few["teleports"]
+    added = {"_doc", "name", "teleports"}
+    assert {k: v for k, v in few.items() if k not in added} == {k: v for k, v in many.items() if k not in added}
 
 
 def test_falling_fast_is_not_a_physics_launch():

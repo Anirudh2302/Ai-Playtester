@@ -104,17 +104,18 @@ class SurveyLLM(ProbeLLM):
         return super().json_chat(system, user, images)
 
 
-@pytest.mark.parametrize("surveyed", [False, True])
-def test_survey_places_probes_on_a_map_whose_names_it_has_never_seen(tmp_path, surveyed):
+def test_survey_places_probes_on_a_map_whose_names_it_has_never_seen(tmp_path):
     from playtester.eval.ground_truth3d import seeded_3d
 
     seeded = seeded_3d(2)
     cfg = RunConfig(bug_seed=list(seeded), max_steps=450, use_llm=True, out_dir=str(tmp_path), level=2)
-    summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg), llm=SurveyLLM() if surveyed else ProbeLLM())
+    summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg), llm=SurveyLLM())
     bugs = json.loads(Path(summary["dir"], "bugs.json").read_text())
     found = {i for i in seeded if any(seeded[i][1](b) for b in bugs)}
-    placed = {5, 7, 10, 12}            # bugs only a probe run at the right place can find (without a survey: by luck)
-    assert (placed <= found) is surveyed, found
+    assert {5, 7, 10, 12} <= found, found            # bugs that need a test at the right place
+    log = [json.loads(line) for line in Path(summary["dir"], "decisions.jsonl").read_text().splitlines()]
+    ran = {e["probe"] for e in log if e.get("probe")}
+    assert {f"{tests[0]}@{place}" for place, tests in SurveyLLM.FITS.items()} <= ran
 
 
 class ExploringLLM:
@@ -295,3 +296,131 @@ def test_a_trap_that_only_jumping_leaves_is_reported_as_that():
     for a in ["forward", "left", "right", "back"] * 3:
         rt.step_and_handle(a)
     assert [b["title"] for b in rt.bugs.bugs.values()] == ["Player is trapped: only jumping gets out"]
+
+
+def run_one_test(monkeypatch, env, probe, place, level=1):
+    """Let the agent run a single test at a place, and return its log entry and the bugs it found."""
+    from playtester.agent3d import graph
+    from playtester.agent3d.planner import Option
+
+    monkeypatch.setattr(graph, "build_menu", lambda *a, **k: [Option("probe", probe, place)])
+    rt = graph.Runtime3D(cfg=RunConfig(max_steps=1000, level=level), env=env, llm=ProbeLLM())
+    rt.reset()
+    for state in graph.build_graph(rt).stream({"step": 0, "goals": [], "reflections": [], "log": []},
+                                              {"recursion_limit": 20}, stream_mode="values"):
+        if state.get("log"):
+            return state["log"][0], list(rt.bugs.bugs.values())
+
+
+TESTS_FOR = {1: "sweep_open_ground", 2: "sweep_open_ground", 3: "walk_into_walls", 4: "squeeze_corners", 5: "push_props",
+             7: "double_interact", 10: "door_without_key", 11: "die_and_respawn", 12: "collect_and_check"}
+
+
+@pytest.mark.parametrize("level", [1, 2, 3, 4, 5])
+def test_every_test_reaches_its_bug_from_the_right_start_point(monkeypatch, level):
+    """On the farm (map 4) four of these nine walked a fixed distance and stopped short, up to v8.4."""
+    from playtester.eval.bug_scripts3d import scripts_for
+    from playtester.eval.ground_truth3d import seeded_3d
+
+    missed = []
+    for bug, probe in TESTS_FOR.items():
+        cfg = RunConfig(bug_seed=[bug], level=level)
+        _, bugs = run_one_test(monkeypatch, open_game3d("mock", 0, cfg), probe, scripts_for(level)[bug][0], level)
+        if not any(seeded_3d(level)[bug][1](b) for b in bugs):
+            missed.append((bug, probe))
+    assert missed == []
+
+
+class Corridor(HeldEnv):
+    """Walk forward along x; `end` metres ahead is a wall, or water if `water`."""
+
+    actions = HeldEnv.actions + ["noop", "forward_jump", "interact"]
+
+    def __init__(self, end, water=False):
+        super().__init__(hold=0)
+        self.end, self.water = end, water
+
+    def step(self, action):
+        self.t += 1
+        self.x = min(self.end, self.x + 0.5 * (action in ("forward", "forward_jump")) - 0.5 * (action == "back"))
+        return self.obs()
+
+    def obs(self):
+        obs = super().obs()
+        obs.state["dead"] = self.water and self.x >= self.end
+        return obs
+
+
+@pytest.mark.parametrize("end", [2.0, 9.0, 17.0])
+def test_a_walk_goes_on_until_the_player_is_blocked(monkeypatch, end):
+    entry, _ = run_one_test(monkeypatch, Corridor(end), "squeeze_corners", "gap")
+    steps = entry["step"] - 1 - 12                       # without the reset and the corner manoeuvre
+    assert steps == end / 0.5 + 2 + 3                      # two blocked steps, then use it twice and step back
+
+
+def test_waiting_for_a_respawn_needs_a_death_first(monkeypatch):
+    drowned, _ = run_one_test(monkeypatch, Corridor(6.0, water=True), "die_and_respawn", "lake")
+    dry, _ = run_one_test(monkeypatch, Corridor(6.0), "die_and_respawn", "lake")
+    assert drowned["step"] == 1 + 12 + 30 and dry["step"] == 1 + 14 + 3
+
+
+def test_guesses_skip_places_where_a_walk_met_nothing():
+    import random
+
+    from playtester.agent3d.planner import Option, build_menu
+
+    places = ["one", "two", "three"]
+    done = [Option("probe", p, None) for p in PROBES3D]
+    offered = lambda empty: {o.at for o in build_menu(places, {}, {}, done, 1000, random.Random(0), False, empty=empty)}
+    assert offered(set()) == set(places)
+    assert offered({"two"}) == {"one", "three"}
+
+
+@pytest.mark.parametrize("bug,place,probe", [(7, "fuel_pump", "walk_into_walls"), (10, "tractor_shed", "push_props"),
+                                             (4, "woodshed", "walk_into_walls")])
+def test_any_walk_checks_what_stopped_it(monkeypatch, bug, place, probe):
+    """The machine, the door and the corner trap are also found by a test that was meant for something else."""
+    from playtester.eval.ground_truth3d import seeded_3d
+
+    found = {}
+    for bugs in ([bug], []):
+        env = open_game3d("mock", 0, RunConfig(bug_seed=bugs, level=4))
+        _, reports = run_one_test(monkeypatch, env, probe, place, level=4)
+        found[bool(bugs)] = [seeded_3d(4)[bug][1](b) for b in reports]
+    assert any(found[True]) and found[False] == []
+
+
+def test_a_place_the_survey_saw_comes_before_the_models_later_guess():
+    from playtester.agent3d.probes import spots_for
+
+    places = ["farm_sign", "fuel_pump", "stable"]
+    survey = {"fuel_pump": ["double_interact"]}
+    assert spots_for("double_interact", places, survey, {"double_interact": "farm_sign"}) == ["fuel_pump", "farm_sign"]
+    assert spots_for("double_interact", places, {}, {"double_interact": "farm_sign"}) == ["farm_sign"]
+
+
+def test_a_run_visits_new_places_before_going_back_to_one():
+    import random
+
+    from playtester.agent3d.planner import build_menu
+
+    places = [f"place {i}" for i in range(12)]
+    survey = {p: ["sweep_open_ground", "push_props"] for p in places[:2]}      # a survey that names only two places
+    done, rng = [], random.Random(0)
+    while len({o.at for o in done if o.at}) < len(places):
+        done.append(rng.choice(build_menu(places, survey, {}, done, 1000, rng, explore_ok=False)))
+    visits = [o.at for o in done if o.at]
+    assert len(visits) == len(set(visits))
+
+
+@pytest.mark.parametrize("seeded", [True, False])
+def test_the_tests_can_run_without_any_model(tmp_path, seeded):
+    from playtester.eval.ground_truth3d import seeded_3d
+
+    bugs = list(seeded_3d(2)) if seeded else []
+    cfg = RunConfig(bug_seed=bugs, max_steps=600, use_llm=False, policy="tests", out_dir=str(tmp_path), level=2)
+    summary = run_playtest3d(cfg, open_game3d("mock", 0, cfg))
+    reports = json.loads(Path(summary["dir"], "bugs.json").read_text())
+    found = {i for i in bugs if any(seeded_3d(2)[i][1](b) for b in reports)}
+    assert (len(found) >= 8) if seeded else reports == []
+    assert summary["llm_usage"] == {} and not summary["chosen_by_model"]

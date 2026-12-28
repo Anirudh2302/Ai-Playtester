@@ -36,22 +36,31 @@ MAP3_TELEPORTS = {"alley": "boardwalk", "park": "lawn", "market": "library", "co
 MAP4_TELEPORTS = {"alley": "sheep_pen", "park": "orchard", "market": "barn", "corner": "woodshed", "crate": "hay_bales",
                   "vending": "fuel_pump", "garage": "tractor_shed", "canal": "lake", "coin": "well", "plaza": "farmyard",
                   "billboard": "farm_sign"}
+# Maps 6 and 7 are one airfield, with 15 and 30 start points at distances drawn at random (scripts/make_map6.py).
+MAP6_TELEPORTS = {"alley": "runway", "park": "glider_meadow", "market": "cafe", "corner": "fuel_store", "crate": "cargo",
+                  "vending": "ticket_counter", "garage": "hangar", "canal": "reservoir", "coin": "windsock", "plaza": "forecourt",
+                  "billboard": "flight_board"}
+AIRFIELD_ACTIONS = {
+    2: ["forward"] * 36, 3: ["forward"] * 26, 4: ["forward"] * 16 + ["back"] * 4 + ["left"] * 4 + ["right"] * 4,
+    7: ["forward"] * 24 + ["interact", "interact"], 8: ["forward"] * 12, 10: ["forward"] * 16 + ["interact"],
+    11: ["forward"] * 32 + ["noop"] * 40, 12: ["forward"] * 14}
 FARM_ACTIONS = {   # longer walks, so that the same script reaches the bug from both sets of start points
     2: ["forward"] * 42, 3: ["forward"] * 22, 4: ["forward"] * 13 + ["back"] * 4 + ["left"] * 4 + ["right"] * 4,
     5: ["forward"] * 7, 11: ["forward"] * 13 + ["noop"] * 40}
-BUG8_TELEPORT = {3: "gym", 4: "greenhouse", 5: "greenhouse"}   # map 3 puts the frame-rate drop in its own building (maps 1 and 2: the same as bug 3)
+BUG8_TELEPORT = {3: "gym", 4: "greenhouse", 5: "greenhouse", 6: "radar", 7: "radar"}   # map 3 puts the frame-rate drop in its own building (maps 1 and 2: the same as bug 3)
 
 
 def teleport_for(name: str | None, level: int = 1) -> str | None:
-    table = {2: MAP2_TELEPORTS, 3: MAP3_TELEPORTS, 4: MAP4_TELEPORTS, 5: MAP4_TELEPORTS}.get(level, {})
+    table = {2: MAP2_TELEPORTS, 3: MAP3_TELEPORTS, 4: MAP4_TELEPORTS, 5: MAP4_TELEPORTS, 6: MAP6_TELEPORTS,
+             7: MAP6_TELEPORTS}.get(level, {})
     return table.get(name, name) if name else name
 
 
 def scripts_for(level: int = 1) -> dict[int, tuple[str | None, list[str]]]:
-    longer = FARM_ACTIONS if level in (4, 5) else {}
+    longer = {4: FARM_ACTIONS, 5: FARM_ACTIONS, 6: AIRFIELD_ACTIONS, 7: AIRFIELD_ACTIONS}.get(level, {})
     out = {i: (teleport_for(tp, level), longer.get(i, acts)) for i, (tp, acts) in SCRIPTS.items()}
     if level in BUG8_TELEPORT:
-        out[8] = (BUG8_TELEPORT[level], SCRIPTS[8][1])
+        out[8] = (BUG8_TELEPORT[level], longer.get(8, SCRIPTS[8][1]))
     return out
 
 

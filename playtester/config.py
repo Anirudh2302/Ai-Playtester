@@ -25,7 +25,7 @@ class RunConfig:
     actions_per_decision: int = 6   # env steps executed per LLM decision
     stall_steps: int = 4            # decisions without progress before reflecting
     use_llm: bool = True            # False = explorer-only smoke run (CI)
-    policy: str = "explorer"        # without the LLM: explorer | explorer_spread | random
+    policy: str = "explorer"        # without the LLM: explorer | explorer_spread | random | tests (3D: the QA tests at random)
     out_dir: str = "runs"
     seed: int = 0
     level: int = 1                  # which level file to play; 2 is held out (never trained or tuned on)

@@ -17,7 +17,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--model", help="Model name, e.g. qwen3-vl:4b-instruct")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--level", type=int, default=1, help="Level to play (2 = held-out level)")
-    p.add_argument("--policy", default="explorer", help="Without the LLM: explorer | random")
+    p.add_argument("--policy", default="explorer", help="Without the LLM: explorer | random | explorer_spread or tests (3D)")
     p.add_argument("--file-issues", action="store_true", help="File confirmed bugs as GitHub issues")
     p.add_argument("--upload", action="store_true", help="Upload the run to Supabase")
     p.add_argument("--game3d", default="", help="3D game over the playtester protocol: 'mock' (built-in town), "

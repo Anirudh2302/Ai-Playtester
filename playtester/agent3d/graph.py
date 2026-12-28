@@ -28,7 +28,7 @@ from ..oracles.rules3d import OracleSuite3D
 from . import prompts
 from .navigation import Coverage3D, FrontierExplorer, RandomPolicy3D
 from .planner import Option, build_menu, describe, read_choice
-from .probes import PLACEABLE, PROBES3D, spots_for
+from .probes import PLACEABLE, PROBES3D, REACH, Walk, spots_for
 
 # words that mean the model is reading the HUD rather than seeing a rendering bug (rule oracles own game logic)
 HUD_WORDS = ("hud", " ui ", "counter", "coins 0", "score", "coin count")
@@ -40,6 +40,9 @@ MASK_WORDS = ("grey", "gray", "placeholder", "mask", "center", "centre", "centra
 ESCAPE = (["back"] * 3 + ["left"] * 3 + ["right"] * 3 + ["forward"] * 3 + ["turn_right"]) * 2
 JUMPS = ["forward_jump", "forward", "turn_right"] * 8      # tried only when walking has failed
 ESCAPED = 1.5      # metres from where it seemed stuck
+WAYS_OUT = ["left", "right", "back"] * 2       # tried when the player cannot step back from what stopped a walk
+STILL = 0.1        # metres: a step that moved the player less than this was blocked
+THROWN = 3.0       # metres over the ground in one step: launched, respawned or teleported
 FALL_STEPS = 40        # extra steps when replaying a fall
 SPREAD_EVERY = 100     # steps the explorer_spread baseline spends at each start point
 
@@ -66,11 +69,13 @@ class Runtime3D:
     dismissed: list[dict] = field(default_factory=list)             # "stuck" findings the player then walked out of
     escaping: bool = False
     extra_steps: int = 0                                            # steps spent checking those
+    resets: int = 0
     out_steps: int = 0
     t0: float = field(default_factory=time.time)
 
     def reset(self, checkpoint: str | None = None) -> None:
         self.out_steps = 0
+        self.resets += 1
         self.obs = self.env.reset(checkpoint=checkpoint)
         self.replay = {"checkpoint": checkpoint, "actions": []}
         self.oracles.reset()
@@ -173,6 +178,20 @@ def died(s: dict[str, Any]) -> bool:
 def walked_free(f: Finding, s: dict[str, Any]) -> bool:
     """The player a "stuck" finding is about got away from that spot, or was dying rather than stuck."""
     return died(s) or math.dist(f.position, (float(s.get("x", 0)), float(s.get("z", 0)))) > ESCAPED
+
+
+def interrupted(before: dict[str, Any], now: dict[str, Any], until: str) -> str | None:
+    """What, if anything, ended a walk on the last step: see probes.Walk. "still" is one step without moving."""
+    if died(now):
+        return "death"
+    if until == "event" and now.get("events"):
+        return "event"
+    if until == "touch" and now.get("contacts"):
+        return "touch"
+    here, there = ([float(s.get(k, 0)) for k in "xyz"] for s in (now, before))
+    if math.dist(here[::2], there[::2]) > THROWN:
+        return "thrown"
+    return "still" if math.dist(here, there) < STILL else None
 
 
 PLAYER_AREA = (0.38, 0.30, 0.62, 0.95)      # where the third-person player stands on screen: left, top, right, bottom
@@ -333,6 +352,8 @@ def build_graph(rt: Runtime3D):
     actions_ok = set(getattr(rt.env, "actions", [])) or {"forward"}
     rng = random.Random(cfg.seed)
     done_tests: list[Option] = []
+    spent: dict[str, int] = {}          # probe -> steps it has used
+    empty: set[str] = set()             # places with nothing within reach: a walk there met nothing
     spread: list[str] = []
     sees = {e["place"]: e["sees"] for e in rt.survey_log if e.get("sees")}
 
@@ -346,6 +367,60 @@ def build_graph(rt: Runtime3D):
             if steps >= cfg.max_steps:
                 break
         return steps
+
+    def walk_on(walk: Walk, steps: int) -> tuple[list[str], int, str | None]:
+        """Walk forward until something happens (probes.Walk) and check what was in the way.
+        Returns the actions, the step count and what ended the walk."""
+        did, still, inside = [], 0, 0
+        while len(did) < walk.most and steps < cfg.max_steps:
+            before, resets = rt.obs.state, rt.resets
+            did.append("forward")
+            steps = run_actions(["forward"], steps)
+            if rt.resets != resets:
+                return did, steps, "reset"
+            why = interrupted(before, rt.obs.state, walk.until)
+            still = still + 1 if why == "still" else 0
+            inside = inside + 1 if rt.obs.state.get("inside_geometry") else 0
+            if why == "touch" or still == 2:     # two in a row: the first step from standing can be a short one
+                checks, steps = check_obstacle(steps)
+                return did + checks, steps, "touch" if why == "touch" else "blocked"
+            if why and why != "still":
+                return did, steps, why
+            if inside == 3:
+                return did, steps, "inside"
+        return did, steps, None
+
+    def check_obstacle(steps: int) -> tuple[list[str], int]:
+        """What a tester does with whatever stopped them: press "use" twice, then make sure there is a way back."""
+        resets = rt.resets
+        did = ["interact", "interact"]
+        steps = run_actions(did, steps)
+        if rt.resets == resets and steps < cfg.max_steps:
+            before = rt.obs.state
+            did = did + ["back"]
+            steps = run_actions(["back"], steps)
+            if rt.resets == resets and interrupted(before, rt.obs.state, "blocked") == "still":
+                did = did + WAYS_OUT
+                steps = run_actions(WAYS_OUT, steps)
+        return did, steps
+
+    def run_test(parts: list, steps: int, spot: str | None) -> tuple[list[str], int]:
+        """Run a probe's actions and walks. The test is over when the game had to be restarted."""
+        did, resets = [], rt.resets
+        for part in parts:
+            if isinstance(part, Walk):
+                walked, steps, why = walk_on(part, steps)
+                did += walked
+                if why is None and spot and len(walked) >= REACH:
+                    empty.add(spot)
+                if part.needed and why != part.until:
+                    break
+            else:
+                did.append(part)
+                steps = run_actions([part], steps)
+            if rt.resets != resets or steps >= cfg.max_steps:
+                break
+        return did, steps
 
     def look_around(steps: int) -> tuple[list[str], int, list]:
         """Four views 90 degrees apart, each shown to the vision model on its own. (A 2x2 mosaic saved three calls,
@@ -362,18 +437,19 @@ def build_graph(rt: Runtime3D):
 
     def decide(st: AgentState) -> AgentState:
         count = {"decisions": st.get("decisions", 0) + 1}
-        if not cfg.use_llm or rt.llm is None:
+        no_model = not cfg.use_llm or rt.llm is None
+        if no_model and cfg.policy != "tests":
             return {"pending": {"tool": {"name": "explore", "steps": cfg.actions_per_decision}}, **count}
         log = st.get("log", [])
         menu = build_menu(teleports, rt.survey, rt.areas, done_tests, cfg.max_steps, rng,
-                          explore_ok=not log or log[-1].get("tool") != "explore", best=rt.best)
+                          explore_ok=not log or log[-1].get("tool") != "explore", best=rt.best, spent=spent, empty=empty)
         fallback = menu[0]
         rng.shuffle(menu)      # a small model may favour the first line: do not let the order choose for it
         answer: dict[str, Any] = {}
         t_call = time.time()
         if len(menu) == 1:
             picked, by = menu[0], "only option"
-        elif cfg.choice == "random":
+        elif cfg.choice == "random" or no_model:
             picked, by = rng.choice(menu), "random"
         else:
             tested: dict[str, int] = {}
@@ -415,8 +491,8 @@ def build_graph(rt: Runtime3D):
             if tool["test"] == "look_around":
                 did, steps, inspected = look_around(steps)
             else:
-                did = PROBES3D[tool["test"]]["actions"]
-                steps = run_actions(did, steps)
+                did, steps = run_test(PROBES3D[tool["test"]]["actions"], steps, spot)
+            spent[tool["test"]] = spent.get(tool["test"], 0) + steps - st.get("step", 0)
             if tool["test"] not in probes_done:
                 probes_done.append(tool["test"])
             probe_spots.append(f"{tool['test']}@{spot}")
