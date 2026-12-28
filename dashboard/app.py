@@ -72,12 +72,12 @@ with overview:
     c2.metric("Bugs reported", int(df["bugs_found"].sum()))
     c3.metric("Confirmed by replay", int(df["bugs_confirmed"].sum()))
     c4.metric("Median tiles covered", int(df["coverage_tiles"].median()))
-    st.dataframe(df, hide_index=True, use_container_width=True)
+    st.dataframe(df, hide_index=True, width="stretch")
     all_bugs = pd.DataFrame([{**b, "run_id": r["run_id"]} for r in runs for b in r["bugs"]])
     if not all_bugs.empty:
         st.subheader("Bug board")
         st.dataframe(all_bugs[["run_id", "severity", "kind", "title", "zone", "step", "reproduced", "source"]],
-                     hide_index=True, use_container_width=True)
+                     hide_index=True, width="stretch")
 
 with detail:
     run = st.selectbox("Run", runs, format_func=lambda r: f"{r['run_id']}  ({r['llm']}, {r['bugs_found']} bugs)")
@@ -95,7 +95,7 @@ with detail:
         if dec:
             st.dataframe(pd.DataFrame(dec).reindex(columns=["step", "subgoal", "tool", "probe", "chosen_by", "reasoning", "new_cells",
                                                                  "new_bugs"]).dropna(axis=1, how="all"),
-                         hide_index=True, use_container_width=True, height=420)
+                         hide_index=True, width="stretch", height=420)
         for r in run.get("reflections", [])[-5:]:
             st.info(r)
 
@@ -143,5 +143,5 @@ with bench:
         agg = b.groupby("setup").agg(**cols).sort_values("recall")
         if "replay_confirmed" in agg:
             agg["replay_rate"] = agg["replay_confirmed"] / agg["reported"].where(agg["reported"] > 0)
-        st.dataframe(agg.round(3), use_container_width=True)
+        st.dataframe(agg.round(3), width="stretch")
         st.bar_chart(agg[["recall", "precision"]], stack=False)

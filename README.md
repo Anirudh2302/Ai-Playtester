@@ -183,16 +183,21 @@ tests/                 pytest suite
 
 ### 1. Quick start, no Unity and no GPU
 
-Runs the agent's explorer and oracles on the built-in Python copy of the 2D level.
+Runs on the built-in Python copies of the games. Tested on Windows and Linux with Python 3.10 to 3.13; macOS has not
+been tried.
 
 ```bash
-python -m venv .venv && source .venv/bin/activate     # Windows: conda create -n playtester python=3.10
+git clone https://github.com/Anirudh2302/Ai-Playtester && cd Ai-Playtester
+python -m venv .venv && source .venv/bin/activate     # Windows: conda create -n playtester python=3.10, then conda activate playtester
 pip install -e ".[dev]"
-pytest -q
-playtest --no-llm --bugs 1,2,3,4,5,6,8 --steps 1500
-playtest --game3d mock --no-llm --steps 600            # the 3D mock town
+pytest -q                                             # about a minute
+playtest --no-llm --bugs 1,2,3,4,5,6,8 --steps 1500   # 2D level
+playtest --game3d mock --level 6 --no-llm --policy tests --bugs 1,2,3,4,5,6,7,8,9,10,11,12 --steps 600   # 3D airfield
+pip install -r dashboard/requirements.txt
 streamlit run dashboard/app.py
 ```
+
+Each run prints a summary and writes its bug reports to the `runs/` folder.
 
 ### 2. With the local model
 
@@ -203,8 +208,9 @@ ollama pull qwen3-vl:4b-instruct
 playtest --bugs 1,2,4,5,8 --steps 600                  # 2D mock level with the LLM agent
 ```
 
-Use the `-instruct` tag: the plain `qwen3-vl:4b` tag is the slower thinking variant. Copy `.env.example` to `.env`
-to change provider or model.
+All results here come from a laptop graphics card with 8 GB of memory. Use the `-instruct` tag: the plain `qwen3-vl:4b`
+tag is the slower thinking variant. If the log says `LLM error, using explorer`, Ollama is not running or the model is
+missing, and the run goes on without the model. Copy `.env.example` to `.env` to change provider or model.
 
 ### 3. The 2D Unity game (Glitch Garden)
 
@@ -236,9 +242,9 @@ playtest --game3d unity3d/Builds/Windows/GlitchCity.exe --steps 600
 ```bash
 # 2D, held-out level 2
 python scripts/benchmark.py --build Builds/Windows/GlitchGarden.exe --level 2 --setups random,explorer,rl,llm,llm-heuristic --runs 3
-# 3D, held-out map 3, then the clean build (every report is a false positive)
-python scripts/benchmark3d.py --game unity3d/Builds/Windows/GlitchCity.exe --level 3 --setups random,explorer,llm --runs 3 --steps 600
-python scripts/benchmark3d.py --game unity3d/Builds/Windows/GlitchCity.exe --level 3 --setups llm --runs 3 --steps 600 --clean
+# 3D, held-out airfield (map 6), then the clean build (every report is a false positive)
+python scripts/benchmark3d.py --game unity3d/Builds/Windows/GlitchCity.exe --level 6 --setups random,explorer,tests,llm --runs 5 --steps 600
+python scripts/benchmark3d.py --game unity3d/Builds/Windows/GlitchCity.exe --level 6 --setups llm --runs 5 --steps 600 --clean
 ```
 
 ### 6. Add the SDK to your own Unity game
