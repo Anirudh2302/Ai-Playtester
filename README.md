@@ -142,7 +142,7 @@ reporting for free.
 | **Dashboard** | Streamlit, pandas | Runs, bug board, clips, decisions, benchmark charts |
 | | Streamlit Community Cloud | Public hosting of the dashboard |
 | **Web demo** | Vercel | Static hosting of the WebGL build in `web/`, deployed on every push to `main` |
-| **Testing and CI** | pytest (92 tests) | Agent, oracles, protocol, replay and 3D agent tests on the mock games |
+| **Testing and CI** | pytest (131 tests) | Agent, oracles, protocol, replay and 3D agent tests on the mock games |
 | | GitHub Actions | Tests plus a no-LLM smoke playtest on every push |
 | | `scripts/check_game3d.py` | 31 conformance, determinism and seeded-bug checks for any 3D build |
 | **Video** | ffmpeg (or imageio-ffmpeg), Pillow | Editing the demo video from a recorded run |
