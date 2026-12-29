@@ -51,7 +51,7 @@
 
   /* ---------- the look: 3D (scene3d.js), or the pixel version as "Classic" and as the fallback ---------- */
   const coarse = matchMedia("(pointer: coarse)").matches, lookBtns = document.querySelectorAll("[data-look]");
-  let view3d = null, look = "3d", jumpCam = true, slow = 0, seen = 0, seenMs = 0, frameAt = 0;
+  let view3d = null, look = "3d", jumpCam = true, slow = 0, seen = 0, seenMs = 0, soft = false, frameAt = 0;
   try { look = localStorage.getItem("playtester-look") || look; } catch (e) { /* storage blocked */ }
   function open3d(light) {
     let cv = $("stage3d");
@@ -78,13 +78,14 @@
     setLook(look === "3d" ? "classic" : "3d"); b.blur();
     try { localStorage.setItem("playtester-look", look); } catch (e) { /* storage blocked */ }
   }));
-  /** Too slow for this device: first the light 3D version, then Classic. Bug 8's lag is ours, so it is not counted. */
+  /** Too slow for this device: first fewer pixels, then the light 3D version, then Classic. Bug 8's lag is ours, so it is not counted. */
   function watchSpeed(ms) {
     if (ms > 1500) return; // the tab was in the background
     seen++; seenMs += ms; if (ms > (view3d.light ? 45 : 20)) slow++; // phones in low-power mode run at 30 FPS on purpose; that is fine
     if (seen < 150 && seenMs < 4000) return;
     const bad = slow > seen / 2; slow = seen = seenMs = 0;
     if (!bad || !window.__playtester.autoQuality) return;
+    if (!soft && !view3d.light && window.devicePixelRatio > 1) { soft = true; return resize(); }
     if (view3d.light) return no3d("too slow on this device");
     try { open3d(true); resize(); } catch (e) { no3d(e.message); }
   }
@@ -97,7 +98,7 @@
     buf.width = Math.ceil(w / scale) + 1; buf.height = Math.ceil(h / scale);
     const need = Math.max(0, Math.ceil(buf.height / T) - level.h);
     if (!bg || need !== extra) { extra = need; bg = A.paintLevel(level, extra); }
-    if (view3d) view3d.resize(stage.clientWidth, stage.clientHeight, window.devicePixelRatio || 1);
+    if (view3d) view3d.resize(stage.clientWidth, stage.clientHeight, soft ? 1 : window.devicePixelRatio || 1);
   }
 
   // the sprite is drawn separately so that its position can include the camera
