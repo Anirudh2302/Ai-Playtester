@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Playtester</title>
+<style>/*__STYLE__*/</style>
+</head>
+<body>
+<header class="hero" id="top">
+  <canvas id="stage" aria-label="Glitch Garden, a small platform game with 12 planted bugs"></canvas>
+
+  <nav class="bar" aria-label="Page">
+    <a class="brand" href="#top">AI Playtester</a>
+    <a href="#bugs">The bugs</a>
+    <a href="#run">Watch a run</a>
+    <a href="#scores">Scores</a>
+    <a class="out" href="?view=data" target="_blank" rel="noopener">Data tables</a>
+    <a class="out" href="https://github.com/Anirudh2302/Ai-Playtester" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+
+  <div class="title" id="title">
+    <h1>AI Playtester</h1>
+    <div class="box">
+      <p>An AI agent that plays a game build on its own, finds the bugs and films each one. This level has 12 planted bugs. Can you find more than it did?</p>
+      <div class="row">
+        <button class="btn gold" id="play">Play the level</button>
+        <a class="btn" href="#run">Watch a real run</a>
+      </div>
+    </div>
+  </div>
+  <p class="demo" id="demo"></p>
+
+  <div class="hud" id="hud" hidden>
+    <div class="hud-top">
+      <span id="h-coins"></span><span id="h-fps"></span>
+      <span class="score-wrap"><span id="h-score"></span><span id="h-time"></span></span>
+    </div>
+    <div class="tally">
+      <div class="slots" id="slots" aria-hidden="true"></div>
+      <span id="h-count"></span>
+    </div>
+    <p class="keys" id="keys"><kbd>←</kbd><kbd>→</kbd> move <kbd>Space</kbd> jump <kbd>P</kbd> pause <kbd>E</kbd> report what you see <kbd>R</kbd> restart</p>
+    <div class="hud-btns">
+      <button class="btn small" id="hint">Hint</button>
+      <button class="btn small" id="sound" aria-pressed="true">Sound on</button>
+      <button class="btn small" id="quit">Quit</button>
+    </div>
+    <div class="pad" id="pad">
+      <div><button data-k="left" aria-label="Left">◀</button><button data-k="right" aria-label="Right">▶</button></div>
+      <div><button data-k="report" aria-label="Report what you see">E</button><button data-k="pause" aria-label="Pause">II</button><button data-k="jump" aria-label="Jump">▲</button></div>
+    </div>
+  </div>
+  <div class="overlay" id="overlay" role="status" hidden></div>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+</header>
+
+<main>
+<section class="layer soil" id="bugs">
+  <div class="wrap">
+    <h2>The 12 bugs under this level</h2>
+    <p class="lead" id="bugs-lead"></p>
+    <div class="dex">
+      <ul class="dex-list" id="dex-list"></ul>
+      <div class="dex-view" id="dex-view" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<section class="layer stone" id="run">
+  <div class="wrap">
+    <h2>Watch the agent think</h2>
+    <p class="lead">Pick a saved run. Every line is what the agent wrote at that step, and every marker is a bug it reported, at the place it happened.</p>
+    <div class="run-pick"><label for="run-select">Run</label><select id="run-select"></select><span id="run-facts"></span></div>
+    <div class="map"><canvas id="map"></canvas><div id="pins"></div></div>
+    <div class="line"><input type="range" id="scrub" min="0" value="0" aria-label="Decision"><div id="ticks"></div></div>
+    <div class="row run-ctl">
+      <button class="btn gold" id="run-play">Play</button>
+      <button class="btn" id="run-next">Next bug</button>
+      <span id="run-step"></span>
+    </div>
+    <div class="talk">
+      <div class="box say"><canvas id="face" width="13" height="14" aria-hidden="true"></canvas><div><strong id="say-goal"></strong><p id="say-why"></p><p class="did" id="say-did"></p></div></div>
+      <figure id="run-clip"></figure>
+    </div>
+  </div>
+</section>
+
+<section class="layer deep" id="scores">
+  <div class="wrap">
+    <h2>Six maps, 12 bugs each</h2>
+    <p class="lead">One block is one planted bug, averaged over repeat runs. Held-out maps were built after the agent's code was frozen, so it had never seen them.</p>
+    <div class="stages" id="stages"></div>
+    <div class="note" id="score-note"></div>
+    <div class="clips3d" id="clips3d"></div>
+  </div>
+</section>
+</main>
+
+<footer class="void" id="void">
+  <div class="box">
+    <h2>You fell out of the world</h2>
+    <p>That is bug 2: nothing down here to stop you. The rest of the project is on the way back up.</p>
+    <div class="row">
+      <button class="btn gold" id="respawn">Respawn at the top</button>
+      <a class="btn" href="https://glitch-garden-playtester.vercel.app" target="_blank" rel="noopener">Play the Unity build</a>
+      <a class="btn" href="https://github.com/Anirudh2302/Ai-Playtester/blob/main/docs/report/README.md" target="_blank" rel="noopener">Read the report</a>
+      <a class="btn" href="https://github.com/Anirudh2302/Ai-Playtester" target="_blank" rel="noopener">Get the code</a>
+    </div>
+  </div>
+</footer>
+
+<script type="application/json" id="data">/*__DATA__*/</script>
+<script>/*__CORE__*/</script>
+<script>/*__ART__*/</script>
+<script>/*__PAGE__*/</script>
+</body>
+</html>
