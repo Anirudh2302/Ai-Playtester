@@ -48,6 +48,47 @@
   /* ---------- stage ---------- */
   const stage = $("stage"), sctx = stage.getContext("2d"), buf = document.createElement("canvas"), ctx = buf.getContext("2d");
   let scale = 4, extra = 0, bg = null, cam = 0, shake = 0, burst = null, wipe = 0, clock = 0;
+
+  /* ---------- the look: 3D (scene3d.js), or the pixel version as "Classic" and as the fallback ---------- */
+  const coarse = matchMedia("(pointer: coarse)").matches, lookBtns = document.querySelectorAll("[data-look]");
+  let view3d = null, look = "3d", jumpCam = true, slow = 0, seen = 0, seenMs = 0, frameAt = 0;
+  try { look = localStorage.getItem("playtester-look") || look; } catch (e) { /* storage blocked */ }
+  function open3d(light) {
+    let cv = $("stage3d");
+    if (view3d) { view3d.dispose(); view3d = null; }
+    if (cv.dataset.used) { const fresh = cv.cloneNode(); cv.replaceWith(fresh); cv = fresh; } // a canvas keeps its first context for ever
+    cv.dataset.used = "1";
+    cv.addEventListener("webglcontextlost", () => { if (cv.isConnected && view3d) no3d("the graphics driver stopped it"); });
+    view3d = window.Scene3D.create(cv, level, { light });
+    slow = seen = seenMs = 0; jumpCam = true;
+  }
+  function no3d(why) { // Classic from here on, and no switch, because there is nothing to switch to
+    console.warn(`3D look off: ${why}`);
+    view3d = null; look = "classic"; document.body.classList.remove("look3d"); lookBtns.forEach((b) => (b.hidden = true));
+    resize();
+  }
+  function setLook(name) {
+    look = name;
+    if (look === "3d" && !view3d) { try { open3d(coarse); } catch (e) { return no3d(e.message); } }
+    document.body.classList.toggle("look3d", look === "3d");
+    lookBtns.forEach((b) => { b.hidden = false; b.textContent = look === "3d" ? "Classic look" : "3D look"; });
+    jumpCam = true; cam = 1e9; slow = seen = seenMs = 0; resize();
+  }
+  lookBtns.forEach((b) => (b.onclick = () => {
+    setLook(look === "3d" ? "classic" : "3d"); b.blur();
+    try { localStorage.setItem("playtester-look", look); } catch (e) { /* storage blocked */ }
+  }));
+  /** Too slow for this device: first the light 3D version, then Classic. Bug 8's lag is ours, so it is not counted. */
+  function watchSpeed(ms) {
+    if (ms > 1500) return; // the tab was in the background
+    seen++; seenMs += ms; if (ms > (view3d.light ? 45 : 20)) slow++; // phones in low-power mode run at 30 FPS on purpose; that is fine
+    if (seen < 150 && seenMs < 4000) return;
+    const bad = slow > seen / 2; slow = seen = seenMs = 0;
+    if (!bad || !window.__playtester.autoQuality) return;
+    if (view3d.light) return no3d("too slow on this device");
+    try { open3d(true); resize(); } catch (e) { no3d(e.message); }
+  }
+
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2), w = stage.clientWidth * dpr, h = stage.clientHeight * dpr;
     scale = Math.max(2, Math.floor(h / (level.h * T)));
@@ -56,6 +97,7 @@
     buf.width = Math.ceil(w / scale) + 1; buf.height = Math.ceil(h / scale);
     const need = Math.max(0, Math.ceil(buf.height / T) - level.h);
     if (!bg || need !== extra) { extra = need; bg = A.paintLevel(level, extra); }
+    if (view3d) view3d.resize(stage.clientWidth, stage.clientHeight, window.devicePixelRatio || 1);
   }
 
   // the sprite is drawn separately so that its position can include the camera
@@ -91,7 +133,7 @@
     demoAt = (demoAt + 1) % D.demos.length;
     const d = D.demos[demoAt], g = new Game(level, { onBug: (id) => { if (id === d.bug) hit(g); } });
     g.reset(d.checkpoint);
-    if (demo) { wipe = 0.25; cam = 1e9; }
+    if (demo) { wipe = 0.25; cam = 1e9; jumpCam = true; }
     demo = { d, g, i: 0, wait: 0.7, acc: 0, done: false };
     $("demo").textContent = `Replay of real inputs from the ${d.who}, step ${d.step}. ${d.title}.`;
     function hit(game) { if (demo.done) return; demo.done = true; demo.wait = 1.7; burst = { x: game.x + PW / 2, y: Math.min(game.y + PH / 2, level.h - 1), t: 0 }; }
@@ -130,7 +172,7 @@
     $("hud").hidden = false; $("overlay").hidden = true; $("toasts").textContent = "";
     hunt = 0; budgetShown = wonShown = false; burst = null; wipe = 0; crashTimer = 0;
     game = new Game(level, { human: true, onBug: bugFound, onEvent: event });
-    cam = 0; slots(); window.focus(); $("play").blur();
+    cam = 0; jumpCam = true; slots(); window.focus(); $("play").blur();
   }
   function stop() {
     playing = false; document.body.classList.remove("playing"); resize();
@@ -213,7 +255,15 @@
       paint(game, acc * 60);
     } else if (demo) paint(demo.g, calm ? 1 : tickDemo(dt));
   }
-  function paint(g, alpha) { drawScene(g, alpha); drawPlayer(g, alpha); present(); }
+  function paint(g, alpha) {
+    if (look === "3d") {
+      const now = performance.now(), ms = now - frameAt; frameAt = now;
+      try { view3d.render({ g, alpha, clock: calm ? 0 : clock, dt: Math.min(0.1, ms / 1000), playing, burst, wipe, shake, coarse, jump: jumpCam || wipe > 0 }); } catch (e) { return no3d(e.message); }
+      jumpCam = false; if (!(playing && g.lagging())) watchSpeed(ms);
+      return;
+    }
+    drawScene(g, alpha); drawPlayer(g, alpha); present();
+  }
   function drawScene(g, alpha) {
     const vw = buf.width, max = level.w * T - vw + 1, x = g.px + (g.x - g.px) * alpha;
     const want = Math.max(0, Math.min(Math.max(0, max), x * T - vw * (playing ? 0.42 : vw > 220 ? 0.6 : 0.5)));
@@ -357,6 +407,6 @@
   paintLayer(".deep", "#1d2036", "#181a2d", "#252944", "#38445a", 20);
 
   addEventListener("resize", resize);
-  resize(); nextDemo(); requestAnimationFrame(frame);
-  window.__playtester = { get game() { return game; }, start, stop };
+  window.__playtester = { get game() { return game; }, get look() { return look; }, get light() { return !!view3d && view3d.light; }, autoQuality: true, start, stop, setLook };
+  setLook(look); nextDemo(); requestAnimationFrame(frame);
 })();

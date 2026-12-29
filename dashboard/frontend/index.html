@@ -9,6 +9,7 @@
 <body>
 <header class="hero" id="top">
   <canvas id="stage" aria-label="Glitch Garden, a small platform game with 12 planted bugs"></canvas>
+  <canvas id="stage3d" aria-hidden="true"></canvas>
 
   <nav class="bar" aria-label="Page">
     <a class="brand" href="#top">AI Playtester</a>
@@ -30,6 +31,7 @@
     </div>
   </div>
   <p class="demo" id="demo"></p>
+  <button class="btn small look" data-look hidden></button>
 
   <div class="hud" id="hud" hidden>
     <div class="hud-top">
@@ -44,6 +46,7 @@
     <div class="hud-btns">
       <button class="btn small" id="hint">Hint</button>
       <button class="btn small" id="sound" aria-pressed="true">Sound on</button>
+      <button class="btn small" data-look hidden></button>
       <button class="btn small" id="quit">Quit</button>
     </div>
     <div class="pad" id="pad">
@@ -113,6 +116,8 @@
 <script type="application/json" id="data">/*__DATA__*/</script>
 <script>/*__CORE__*/</script>
 <script>/*__ART__*/</script>
+<script>/*__THREE__*/</script>
+<script>/*__SCENE__*/</script>
 <script>/*__PAGE__*/</script>
 </body>
 </html>

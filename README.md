@@ -318,3 +318,6 @@ CC0, and Asset Store packs and Unity Starter Assets were avoided so the reposito
 MIT, see [LICENSE](LICENSE). Textures and sky by [Poly Haven](https://polyhaven.com) (CC0), credited in
 `unity3d/Assets/City/Textures/CREDITS.md`. Qwen3-VL is by the Qwen team (Apache 2.0). Unity ML-Agents is by Unity
 Technologies (Apache 2.0).
+
+The 3D look of the dashboard's game is drawn with [three.js](https://threejs.org) (MIT, licence in
+`dashboard/frontend/vendor/`). Its textures and sounds are made in code, so no outside files are used.

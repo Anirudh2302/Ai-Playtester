@@ -178,6 +178,6 @@ def build(runs: list[dict]) -> str:
     data = json.dumps(payload(runs), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     html = read("index.html")
     for mark, text in (("STYLE", read("style.css").replace("/*__FONTS__*/", faces)), ("CORE", read("core.js")), ("ART", read("art.js")),
-                       ("PAGE", read("page.js")), ("DATA", data)):
+                       ("THREE", read("vendor/three.min.js")), ("SCENE", read("scene3d.js")), ("PAGE", read("page.js")), ("DATA", data)):
         html = html.replace(f"/*__{mark}__*/", text)
     return html
