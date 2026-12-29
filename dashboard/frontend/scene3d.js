@@ -218,6 +218,8 @@
       const ts = { soil: tileTexture(soilPixel), stone: tileTexture(brickPixel) };
       for (const k of ["soil", "stone"]) scene.add(mesh(side[k].geo(), new T.MeshLambertMaterial({ ...ts[k], vertexColors: true }), false, true));
       scene.add(mesh(dark.geo(), new T.MeshLambertMaterial({ map: ts.soil.map, vertexColors: true, fog: false }), false, true));
+      const behind = mesh(new T.PlaneGeometry(cols, 20), new T.MeshBasicMaterial({ color: "#160d09", fog: false })); // no grass shows through the seams
+      behind.position.set(level.w / 2, -22.15, BACK - 0.02); scene.add(behind);
       // simple boxes stand in for the ground when it throws shadows
       const cast = [];
       for (let y = 1; y < level.h; y++) for (let x = 0; x < level.w; x++) if (solid(x, y)) cast.push([x + 0.5, -y - 0.5, (BACK + FRONT) / 2, 1, 1, FRONT - BACK, "#000"]);
