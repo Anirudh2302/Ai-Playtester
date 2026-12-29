@@ -80,15 +80,17 @@
   }));
   /** Too slow for this device: first fewer pixels, then the light 3D version, then Classic. Bug 8's lag is ours, so it is not counted. */
   function watchSpeed(ms) {
-    if (ms > 1500) return; // the tab was in the background
+    if (document.hidden || !view3d.ready) return; // nobody is looking, or the textures are still loading
     seen++; seenMs += ms; if (ms > (view3d.light ? 45 : 20)) slow++; // phones in low-power mode run at 30 FPS on purpose; that is fine
-    if (seen < 150 && seenMs < 4000) return;
+    if (seen < 3 || (seen < 150 && seenMs < 4000)) return;
     const bad = slow > seen / 2; slow = seen = seenMs = 0;
     if (!bad || !window.__playtester.autoQuality) return;
     if (!soft && !view3d.light && window.devicePixelRatio > 1) { soft = true; return resize(); }
     if (view3d.light) return no3d("too slow on this device");
     try { open3d(true); resize(); } catch (e) { no3d(e.message); }
   }
+
+  document.addEventListener("visibilitychange", () => { slow = seen = seenMs = 0; });
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2), w = stage.clientWidth * dpr, h = stage.clientHeight * dpr;

@@ -1,0 +1,124 @@
+{
+ "soil": {
+  "id": "brown_mud_03",
+  "name": "Brown Mud 03",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "mean": [
+   0.3251,
+   0.2882,
+   0.2317
+  ]
+ },
+ "stone": {
+  "id": "mossy_rock",
+  "name": "Mossy Rock",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "mean": [
+   0.4251,
+   0.4181,
+   0.34
+  ]
+ },
+ "leaf": {
+  "id": "concrete_moss",
+  "name": "Concrete Moss",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "mean": [
+   0.345,
+   0.3427,
+   0.1171
+  ]
+ },
+ "bark": {
+  "id": "bark_brown_02",
+  "name": "Bark Brown 02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "mean": [
+   0.3717,
+   0.3367,
+   0.2496
+  ]
+ },
+ "oak": {
+  "id": "rough_wood",
+  "name": "Rough Wood",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "mean": [
+   0.417,
+   0.3834,
+   0.3415
+  ]
+ },
+ "iron": {
+  "id": "rusty_metal_04",
+  "name": "Rusty Metal 04",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "mean": [
+   0.341,
+   0.26,
+   0.2072
+  ]
+ },
+ "steel": {
+  "id": "blue_metal_plate",
+  "name": "Blue Metal Plate",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "mean": [
+   0.1608,
+   0.2443,
+   0.2995
+  ]
+ },
+ "paint": {
+  "id": "green_metal_rust",
+  "name": "Green Metal Rust",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "mean": [
+   0.2466,
+   0.3008,
+   0.203
+  ]
+ },
+ "brass": {
+  "id": "rust_coarse_01",
+  "name": "Rust Coarse 01",
+  "authors": [
+   "Dimitrios Savva",
+   "Rico Cilliers"
+  ],
+  "mean": [
+   0.3858,
+   0.2247,
+   0.124
+  ]
+ },
+ "cloth": {
+  "id": "rough_linen",
+  "name": "Rough Linen",
+  "authors": [
+   "Rico Cilliers",
+   "colormass"
+  ],
+  "mean": [
+   0.5698,
+   0.6708,
+   0.8054
+  ]
+ }
+}

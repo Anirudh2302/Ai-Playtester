@@ -14,6 +14,7 @@ from playtester.eval.ground_truth import SEEDED
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONT = Path(__file__).resolve().parent / "frontend"
+TEXTURES = FRONT / "textures"
 EVAL = ROOT / "docs" / "evaluation"
 RAW = "https://raw.githubusercontent.com/Anirudh2302/Ai-Playtester/main/"
 
@@ -168,6 +169,13 @@ def payload(runs: list[dict]) -> dict:
             "clips3d": [{"src": f"{RAW}docs/evaluation/clips3d/{f}", "text": t} for f, t in clips]}
 
 
+def textures() -> str:
+    """The Poly Haven texture sets (see fetch_textures.py), as data URLs, because the page is one file."""
+    sets = json.loads((TEXTURES / "sets.json").read_text(encoding="utf-8"))
+    url = lambda f: "data:image/webp;base64," + base64.b64encode((TEXTURES / f).read_bytes()).decode()
+    return json.dumps({k: {"mean": v["mean"], **{m: url(f"{k}_{m}.webp") for m in ("col", "nor", "arm")}} for k, v in sets.items()})
+
+
 def build(runs: list[dict]) -> str:
     read = lambda n: (FRONT / n).read_text(encoding="utf-8")
     font = lambda n: base64.b64encode((FRONT / "fonts" / n).read_bytes()).decode()
@@ -178,6 +186,6 @@ def build(runs: list[dict]) -> str:
     data = json.dumps(payload(runs), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     html = read("index.html")
     for mark, text in (("STYLE", read("style.css").replace("/*__FONTS__*/", faces)), ("CORE", read("core.js")), ("ART", read("art.js")),
-                       ("THREE", read("vendor/three.min.js")), ("SCENE", read("scene3d.js")), ("PAGE", read("page.js")), ("DATA", data)):
+                       ("THREE", read("vendor/three.min.js")), ("TEXTURES", textures()), ("SCENE", read("scene3d.js")), ("PAGE", read("page.js")), ("DATA", data)):
         html = html.replace(f"/*__{mark}__*/", text)
     return html

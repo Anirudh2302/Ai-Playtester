@@ -320,4 +320,7 @@ MIT, see [LICENSE](LICENSE). Textures and sky by [Poly Haven](https://polyhaven.
 Technologies (Apache 2.0).
 
 The 3D look of the dashboard's game is drawn with [three.js](https://threejs.org) (MIT, licence in
-`dashboard/frontend/vendor/`). Its textures and sounds are made in code, so no outside files are used.
+`dashboard/frontend/vendor/`). Its textures are from [Poly Haven](https://polyhaven.com) (CC0): Brown Mud 03, Mossy Rock,
+Concrete Moss, Bark Brown 02, Rough Wood, Blue Metal Plate and Green Metal Rust by Rob Tuytel, Rusty Metal 04 by Amal Kumar,
+Rust Coarse 01 by Dimitrios Savva and Rico Cilliers, and Rough Linen by colormass and Rico Cilliers (links in
+`dashboard/frontend/textures/CREDITS.md`). Its sounds are made in code.

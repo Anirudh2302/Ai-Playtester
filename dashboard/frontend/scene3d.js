@@ -3,7 +3,8 @@
  * Drawing only. The rules live in core.js and this file never changes a Game, it only reads one.
  * One tile is one unit: x to the right, y up, and tile row r has its top at y = -r. All play happens on the flat plane z = 0.
  * Plants, stones and soil are InstancedMesh, placed from one fixed seed, so the garden is the same on every visit.
- * Every shape and texture is made in code. No image or model files.
+ * Shapes are made in code. Surfaces use 1K CC0 texture sets from Poly Haven (textures/CREDITS.md): colour, normal, and
+ * ambient occlusion, roughness and metalness packed in one picture. Only the enemy has none, because it must look broken.
  */
 (function (root) {
   "use strict";
@@ -54,10 +55,20 @@
       }
       return raw(pos, nor, colr);
     }
+    /** Lays a texture on a shape from its three sides, one texture unit per tile. */
+    function boxUv(g) {
+      const p = g.attributes.position, u = new Float32Array(p.count * 2), a = V(), b = V(), c = V();
+      for (let i = 0; i < p.count; i += 3) {
+        a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); b.cross(c);
+        const x = Math.abs(b.x), y = Math.abs(b.y), z = Math.abs(b.z), [s, t] = x > y && x > z ? ["z", "y"] : y > z ? ["x", "z"] : ["x", "y"];
+        for (let k = i; k < i + 3; k++) { a.fromBufferAttribute(p, k); u[k * 2] = a[s]; u[k * 2 + 1] = a[t]; }
+      }
+      g.setAttribute("uv", new T.BufferAttribute(u, 2)); return g;
+    }
     function raw(pos, nor, colr) {
       const g = new T.BufferGeometry();
       [["position", pos], ["normal", nor], ["color", colr]].forEach(([n, a]) => g.setAttribute(n, new T.BufferAttribute(new Float32Array(a), 3)));
-      return g;
+      return boxUv(g);
     }
     /** A box with soft edges. Its uv covers one unit per tile, so textures keep their size on long boxes. */
     function rbox(w, h, d, r = 0.06, seg = 3) {
@@ -80,7 +91,7 @@
         v.fromBufferAttribute(p, i); const k = [v.x, v.y, v.z].map((a) => a.toFixed(3)).join();
         const f = (seen[k] = seen[k] || 1 - rng() * rough); p.setXYZ(i, v.x * f, v.y * f, v.z * f);
       }
-      return smooth(g);
+      return boxUv(smooth(g));
     }
     /** Averages the normals of points that share a place, so stones look rounded instead of faceted. */
     function smooth(g) {
@@ -100,64 +111,114 @@
       return raw(pos, nor, colr);
     }
 
-    /* ---------- textures: soil, stone and bark from repeating noise ---------- */
-    const N = light ? 128 : 256;
-    function noise(seed, cells) { // value noise that repeats after one texture
-      const r = random(seed), g = Array.from({ length: cells * cells }, r), s = (t) => t * t * (3 - 2 * t);
-      return (u, v) => {
-        const x = u * cells, y = v * cells, i = Math.floor(x), j = Math.floor(y), a = s(x - i), b = s(y - j), G = (p, q) => g[(((q % cells) + cells) % cells) * cells + (((p % cells) + cells) % cells)];
-        return (G(i, j) * (1 - a) + G(i + 1, j) * a) * (1 - b) + (G(i, j + 1) * (1 - a) + G(i + 1, j + 1) * a) * b;
-      };
+    /* ---------- textures ---------- */
+    const SETS = root.TEXTURES || {}, SIZE = light ? 512 : 1024, loaded = {}, waiting = [];
+    /** One picture of a set: "col", "nor" or "arm". Phones get it at half size, which is a quarter of the memory. */
+    function picture(slot, kind) {
+      if (loaded[slot + kind]) return loaded[slot + kind];
+      const cv = document.createElement("canvas"), c = cv.getContext("2d"), t = new T.CanvasTexture(cv), set = SETS[slot] || {};
+      cv.width = cv.height = 1; c.fillStyle = kind === "nor" ? "#8080ff" : kind === "arm" ? "#ff9000" : "#808080"; c.fillRect(0, 0, 1, 1);
+      t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = light || slot === "leaf" ? 1 : 4; if (kind === "col") t.colorSpace = T.SRGBColorSpace;
+      if (set[kind]) {
+        const im = new Image(); im.src = set[kind];
+        waiting.push(im.decode().then(() => { cv.width = cv.height = SIZE; c.drawImage(im, 0, 0, SIZE, SIZE); t.needsUpdate = true; }).catch(() => {}));
+      }
+      return (loaded[slot + kind] = t);
     }
-    function maps(seed, height, tint, wet, bump) {
-      const n = [4, 9, 21, 47].map((c, i) => noise(seed + i, c)), H = new Float32Array(N * N), out = {};
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) H[y * N + x] = height(n.map((f) => f(x / N, y / N)));
-      const draw = (px, srgb) => {
-        const cv = document.createElement("canvas"); cv.width = cv.height = N; const c = cv.getContext("2d"), im = c.createImageData(N, N);
-        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const p = px(x, y, H[y * N + x]), i = (y * N + x) * 4; im.data[i] = p[0]; im.data[i + 1] = p[1]; im.data[i + 2] = p[2]; im.data[i + 3] = 255; }
-        c.putImageData(im, 0, 0);
-        const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; if (srgb) t.colorSpace = T.SRGBColorSpace; return t;
-      };
-      out.map = draw((x, y, h) => tint(h), true);
-      if (light) return out;
-      out.normalMap = draw((x, y) => {
-        const h = (i, j) => H[((j + N) % N) * N + ((i + N) % N)], a = (h(x + 1, y) - h(x - 1, y)) * bump, b = (h(x, y + 1) - h(x, y - 1)) * bump, l = Math.hypot(a, b, 1);
-        return [128 - 127 * a / l, 128 + 127 * b / l, 128 + 127 / l];
-      });
-      out.roughnessMap = draw((x, y, h) => [0, clamp(wet(h), 0, 1) * 255, 0]);
+    /** The maps of a set, for a material. `tint` takes the set's own average colour out, so that the given colour comes out as asked. */
+    const pbr = (slot, { tint, tone, metal = 0, ...o } = {}) => {
+      const arm = picture(slot, "arm"), out = { map: picture(slot, "col"), normalMap: picture(slot, "nor"), aoMap: arm, roughnessMap: arm, roughness: 1, metalness: metal, ...o };
+      if (metal && slot === "iron") out.metalnessMap = arm; // rust is not metal; the other metals are metal all over
+      if (tone) out.color = new T.Color(...tone); // a warmer or brighter version of the picture
+      if (tint && ["leaf", "steel", "paint"].includes(slot)) { // green moss, blue and green paint: only the light and dark of these are used, not their colour
+        const m = new T.Color().setRGB(...((SETS[slot] || {}).mean || [0.5, 0.5, 0.5]), T.SRGBColorSpace), k = 3 / (m.r + m.g + m.b);
+        out.color = col(tint).multiplyScalar(k); out.grey = true;
+      } else if (tint) { const m = new T.Color().setRGB(...((SETS[slot] || {}).mean || [0.5, 0.5, 0.5]), T.SRGBColorSpace), k = col(tint); out.color = new T.Color(k.r / m.r, k.g / m.g, k.b / m.b); }
       return out;
-    }
-    const mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * clamp(t, 0, 1));
-    const SOIL = maps(SEED + 1, (n) => n[0] * 0.3 + n[1] * 0.3 + n[2] * 0.25 + n[3] * 0.15, (h) => mix3([66, 45, 36], [176, 130, 98], (h - 0.25) * 2), (h) => 0.35 + h * 0.75, 9);
-    const STONE = maps(SEED + 11, (n) => n[0] * 0.4 + n[1] * 0.3 + n[2] * 0.2 + n[3] * 0.1, (h) => mix3([120, 126, 138], [214, 220, 228], (h - 0.25) * 2), (h) => 0.12 + h * 0.7, 5);
+    };
 
     /* ---------- materials ---------- */
     const wind = { value: 0 };
-    const surface = (o) => { if (light) { const { roughness, metalness, normalMap, roughnessMap, envMapIntensity, ...rest } = o; return new T.MeshLambertMaterial(rest); } return new T.MeshStandardMaterial({ metalness: 0, ...o }); };
-    const patch = (m, fn) => { m.onBeforeCompile = fn; m.customProgramCacheKey = () => fn.toString(); return m; };
-    /** Each block shows another part of the texture, and everything fades to black deep in the pit. */
-    const ground = (o) => patch(surface(o), (s) => {
-      s.vertexShader = "varying float vDeep;\n" + s.vertexShader.replace("#include <uv_vertex>", `#include <uv_vertex>
-        vec4 wq = vec4(position, 1.0); vec2 shift = vec2(0.0);
+    /** `bump` is the strength of the normal map. Phones use a cheaper light model for the scenery, and the full one for the things in play. */
+    const surface = ({ bump = 1, full = !light, grey, ...o }) => {
+      if (!full) ["roughness", "metalness", "roughnessMap", "metalnessMap", "envMapIntensity"].forEach((k) => delete o[k]);
+      const m = full ? new T.MeshStandardMaterial({ metalness: 0, ...o }) : new T.MeshLambertMaterial(o);
+      m.normalScale.set(bump, bump);
+      return grey ? patch(m, (s) => { s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "diffuseColor.rgb *= dot(texture2D(map, vMapUv).rgb, vec3(0.3333));\n//map_done"); }) : m;
+    };
+    /** Adds shader code to a material. A material can be patched more than once. */
+    const patch = (m, fn, key = "") => {
+      const all = (m.userData.patches = m.userData.patches || []); all.push([fn, key]);
+      m.onBeforeCompile = (s) => all.forEach(([f]) => f(s)); m.customProgramCacheKey = () => all.map(([f, k]) => f.toString() + k).join("|"); return m;
+    };
+    const after = (code, chunk, more) => code.replace(chunk === "map_fragment" ? /#include <map_fragment>|\/\/map_done/ : `#include <${chunk}>`, (at) => `${at}\n${more}`);
+    /** Sets how large the texture is on a surface. Every instance shows another part of it, so no two blocks or leaves look the same. */
+    const skin = (m, scale) => patch(m, (s) => {
+      s.vertexShader = after(s.vertexShader, "uv_vertex", `
+        vec2 skinUv = uv;
         #ifdef USE_INSTANCING
-          wq = instanceMatrix * wq; shift = fract(instanceMatrix[3].xy * vec2(0.37, 0.61) + instanceMatrix[3].z * 0.23);
+          skinUv = uv * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz)) + fract(instanceMatrix[3].xy * vec2(1.37, 2.61) + instanceMatrix[3].z * 0.73) / ${scale.toFixed(3)};
         #endif
-        vDeep = smoothstep(-16.5, -12.9, (modelMatrix * wq).y);
-        vMapUv = uv * 0.45 + shift;
+        skinUv *= ${scale.toFixed(3)};
+        #ifdef USE_MAP
+          vMapUv = skinUv;
+        #endif
         #ifdef USE_NORMALMAP
-          vNormalMapUv = vMapUv; vRoughnessMapUv = vMapUv;
+          vNormalMapUv = skinUv;
+        #endif
+        #ifdef USE_AOMAP
+          vAoMapUv = skinUv;
+        #endif
+        #ifdef USE_ROUGHNESSMAP
+          vRoughnessMapUv = skinUv;
+        #endif
+        #ifdef USE_METALNESSMAP
+          vMetalnessMapUv = skinUv;
+        #endif
+        #ifdef USE_EMISSIVEMAP
+          vEmissiveMapUv = skinUv;
         #endif`);
-      s.fragmentShader = "varying float vDeep;\n" + s.fragmentShader.replace("#include <fog_fragment>", "#include <fog_fragment>\n gl_FragColor.rgb *= vDeep;");
-    });
+    }, scale);
+    const NOISE = `
+      float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }
+      float gf(vec2 p) { return gn(p) * 0.6 + gn(p * 2.7 + 3.0) * 0.28 + gn(p * 6.1 + 7.0) * 0.12; }`;
+    /** Soil and stone: fades to black deep in the pit, shines where rain still stands, and can carry moss. */
+    const ground = (o, scale = 0.5, { wet = 0.5, moss = 0 } = {}) => patch(skin(surface(o), scale), (s) => {
+      s.vertexShader = "varying vec3 vWp; varying float vUp;\n" + after(s.vertexShader, "uv_vertex", `
+        vec4 wq = vec4(position, 1.0); vec3 wn = normal;
+        #ifdef USE_INSTANCING
+          wq = instanceMatrix * wq; wn = mat3(instanceMatrix) * wn;
+        #endif
+        vWp = (modelMatrix * wq).xyz; vUp = normalize(mat3(modelMatrix) * wn).y;`);
+      s.fragmentShader = `varying vec3 vWp; varying float vUp;${NOISE}\n` + after(after(after(s.fragmentShader, "map_fragment", `
+        vec2 gp = vWp.xy + vWp.z * vec2(0.37, 0.61);
+        float mossy = ${moss.toFixed(2)} * smoothstep(0.46, 0.66, gf(gp * 1.3 + 11.0) + vUp * 0.22);
+        float grain = dot(diffuseColor.rgb, vec3(0.33));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.95, 0.28) * (0.02 + grain * 0.75), mossy);`), "roughnessmap_fragment", `
+        roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.3, ${wet.toFixed(2)} * (1.0 - mossy) * smoothstep(0.42, 0.7, gf(gp * 0.9)));`),
+        "fog_fragment", "gl_FragColor.rgb *= smoothstep(-16.5, -12.9, vWp.y);");
+    }, `${wet},${moss}`);
     /** Plants move in the wind; `position.y` is the distance from the root. */
-    const plant = (o, amount) => patch(surface({ side: T.DoubleSide, vertexColors: true, roughness: 0.42, ...o }), (s) => {
+    const plant = (o, amount, scale = 1.6) => patch(skin(surface({ side: T.DoubleSide, vertexColors: true, ...(light ? { map: picture("leaf", "col"), color: pbr("leaf", { tint: "#fff" }).color, grey: true } : pbr("leaf", { tint: "#fff", bump: 0.45 })), ...o }), scale), (s) => {
       s.uniforms.uT = wind; s.uniforms.uA = { value: amount };
-      s.vertexShader = "uniform float uT, uA;\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+      s.vertexShader = "uniform float uT, uA;\n" + after(s.vertexShader, "begin_vertex", `
         float gust = sin(uT * 1.4 + instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.9) + 0.5 * sin(uT * 3.1 + instanceMatrix[3].x * 2.3);
         transformed.x += gust * uA * position.y * abs(position.y);`);
       // leaves are lit from above on both sides, or half of them would turn black
-      s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n normal = normalize(normal * faceDirection + (viewMatrix * vec4(0.0, 1.1, 0.0, 0.0)).xyz);");
+      s.fragmentShader = after(s.fragmentShader, "normal_fragment_maps", "normal = normalize(normal * faceDirection + (viewMatrix * vec4(0.0, 1.1, 0.0, 0.0)).xyz);");
     });
+    /** Painted metal: the paint is gone along the edges and in chips, down to bare steel with a thin dark ring. */
+    const chipped = (m, amount) => patch(m, (s) => {
+      s.vertexShader = "varying vec3 vOn, vOp;\n" + after(s.vertexShader, "begin_vertex", "vOn = normal; vOp = position;");
+      s.fragmentShader = `varying vec3 vOn, vOp;${NOISE}\n` + after(after(after(s.fragmentShader, "map_fragment", `
+        vec3 an = abs(normalize(vOn)); float edge = 1.0 - max(an.x, max(an.y, an.z));
+        vec2 cp = (an.x > 0.7 ? vOp.zy : an.y > 0.7 ? vOp.xz : vOp.xy) * 6.5;
+        float chip = gf(cp) + gf(cp * 3.1) * 0.35 + edge * 1.6 - ${(1.12 - amount).toFixed(3)}, bare = smoothstep(0.0, 0.03, chip), ring = smoothstep(-0.05, 0.0, chip) * (1.0 - bare);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - ring * 0.6), vec3(0.86, 0.82, 0.78) * (0.7 + 0.5 * gn(cp * 5.0)), bare);`), "roughnessmap_fragment", "roughnessFactor = mix(roughnessFactor, 0.38, bare);"),
+        "metalnessmap_fragment", "metalnessFactor = mix(0.0, 0.45, bare);");
+      s.fragmentShader = after(s.fragmentShader, "emissivemap_fragment", "totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.10, 0.10, 0.11), bare);");
+    }, amount);
     /** Things that matter for play are always drawn in front of the scenery, as in the pixel version. */
     const onTop = (m) => { m.fog = false; return patch(m, (s) => {
       s.vertexShader = s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n gl_Position.z = gl_Position.z * 0.5 - 0.5 * gl_Position.w;"); }); };
@@ -232,7 +293,7 @@
         const k = r.in(0.985, 1.03); // sizes differ a little; the outline still says exactly where the ground is
         soil.push([x + 0.5, -y - 0.5, midZ + r.in(-0.05, 0.05), k, r.in(0.99, 1.02), 1, 0, 0, r.in(-0.012, 0.012), r.pick(EARTH)]);
       }
-      const earth = ground({ ...SOIL, roughness: 1, envMapIntensity: 0.8 });
+      const earth = ground(pbr("soil", { tone: light ? [3.1, 2.3, 1.8] : [2.7, 2.0, 1.6], envMapIntensity: 0.9 }), 0.5, { wet: 0.8, moss: 0.35 });
       scatter(rbox(1, 1, D, 0.07, 3), earth, soil, { cast: false });
       if (room) { // every hut wall, the one without a collider too, is laid by the same rule
         const T0 = [room[0] - 1, room[1] - 1], rows = (room[3] - room[1] + 2) * 3, tint = ["#8e98a8", "#a2abb8", "#7f8a9b", "#93a094", "#b0b4ba"];
@@ -244,10 +305,11 @@
           if (row < 3) lay(room[0] - 1, room[2] + 2, row, row % 2); else { lay(room[0] - 1, room[0], row, row % 2); lay(room[2] + 1, room[2] + 2, row, row % 2); }
         }
         const g = rbox(1, 1, D, 0.05, 3);
-        scatter(g, ground({ ...STONE, roughness: 1 }), stones);
+        const masonry = ground(pbr("stone", { tone: light ? [2.9, 2.9, 3.1] : [2.5, 2.5, 2.7] }), 0.55, { wet: 0.5, moss: 0.85 }); // one material for every hut stone, so the wall without a collider looks as solid as the rest
+        scatter(g, masonry, stones);
         const inner = [], w = room[2] - room[0] + 1, h = room[3] - room[1] + 1;
         for (let j = 0; j < h * 3; j++) for (let i = -1; i < w * 1.5 + 1; i++) inner.push([room[0] + (i + (j % 2 ? 0.5 : 0)) / 1.5, -room[1] - (j + 0.5) / 3, -2.9, 0.65, 0.32, 0.08, 0, 0, 0, r.pick(["#5d5570", "#6b617e", "#52506a"])]);
-        scatter(g, ground({ ...STONE, roughness: 1 }), inner);
+        scatter(g, masonry, inner);
         const cx = room[0] + w / 2, cy = -room[1] - 0.78, iron = "#1a1614";
         const l = mesh(join([[new T.CylinderGeometry(0.015, 0.015, 0.8, 6), iron, [0, 0.38, 0]], [new T.CylinderGeometry(0.03, 0.15, 0.1, 6), iron, [0, 0.13, 0]], [new T.CylinderGeometry(0.09, 0.08, 0.22, 6), "#ffcf87", [0, -0.02, 0]], [new T.CylinderGeometry(0.11, 0.11, 0.04, 6), iron, [0, -0.15, 0]]]), flat({ vertexColors: true }));
         l.position.set(cx, cy, -1.4); const k = glow("#ff9d45", 3.4, 0.55); k.position.set(cx, cy, -1.3); scene.add(l, k);
@@ -256,11 +318,11 @@
       }
       if (!light) for (let y = 1; y < level.h - 2; y++) for (let x = 1; x < level.w - 1; x++) if (solid(x, y) && !hut(x, y)) { const c = mesh(rbox(1, 1, D), flat({ colorWrite: false, depthWrite: false }), true); c.position.set(x + 0.5, -y - 0.5, midZ); scene.add(c); }
       // the pit: its back wall, and the ground left and right of it that carries the path
-      const wall = mesh(new T.PlaneGeometry(level.w - 2 * X0, 12), ground({ map: SOIL.map, color: "#8a7466" })); wall.geometry.attributes.uv.array.forEach((v, i, a) => { a[i] = v * (i % 2 ? 12 : level.w - 2 * X0); });
+      const wall = mesh(new T.PlaneGeometry(level.w - 2 * X0, 12), ground(pbr("soil", { tone: [0.9, 0.7, 0.55] }))); wall.geometry.attributes.uv.array.forEach((v, i, a) => { a[i] = v * (i % 2 ? 12 : level.w - 2 * X0); });
       wall.position.set(level.w / 2, -18, BACK + 0.02); scene.add(wall);
       const pits = []; for (let x = 0; x < level.w; x++) if (pitAt(x)) pits.push(x);
       const cuts = [X0 - 30, ...(pits.length ? [pits[0], pits[pits.length - 1] + 1] : []), level.w - X0 + 30];
-      for (let i = 0; i < cuts.length; i += 2) { const w = cuts[i + 1] - cuts[i], b = mesh(rbox(w, 9, 16, 0.06, 3), ground({ ...SOIL, roughness: 0.9, color: "#6f6058" }), false, true); b.position.set(cuts[i] + w / 2, PATH - 0.1 - 4.5, FRONT + 8); scene.add(b); }
+      for (let i = 0; i < cuts.length; i += 2) { const w = cuts[i + 1] - cuts[i], b = mesh(rbox(w, 9, 16, 0.06, 3), ground(pbr("soil", { tone: [1, 0.85, 0.7] }), 0.5, { wet: 1 }), false, true); b.position.set(cuts[i] + w / 2, PATH - 0.1 - 4.5, FRONT + 8); scene.add(b); }
     })();
 
     /* ---------- plants and stones ---------- */
@@ -270,7 +332,7 @@
       const r = random(SEED + 200), amount = light ? 0.3 : 1, GREEN = ["#6cbb4a", "#54a546", "#8ccb4e", "#449a4c", "#a6d459", "#5eb062"];
       const blades = [], ferns = [], stems = [], heads = [], pebbles = [[], [], []];
       const moss = tops.map(([x, y]) => [x + 0.5, y, (FRONT + BACK) / 2, 1.01, 1, 1, 0, 0, 0, r.pick(["#86c25e", "#78b356", "#92c964"])]);
-      scatter(rbox(1, 0.1, FRONT - BACK + 0.06, 0.04, 3), ground({ ...SOIL, roughness: 1 }), moss);
+      scatter(rbox(1, 0.1, FRONT - BACK + 0.06, 0.04, 3), ground(pbr("leaf", { tint: light ? "#5f7a4c" : "#809468" }), 0.6), moss);
       const blade = (x, y, z, h, w) => blades.push([x, y - 0.03, z, w, h, h, r.in(-0.25, 0.25), r() * TAU, r.in(-0.2, 0.2), r.pick(GREEN)]);
       const flower = (x, y, z, h, s, c) => { const t = r.in(-0.25, 0.25), a = r() * TAU; stems.push([x, y - 0.02, z, 1, h, 1, 0, 0, t, "#5f9150"]); heads.push([x - Math.sin(t) * h, y - 0.02 + Math.cos(t) * h, z, s, s, s, r.in(-0.35, 0.35), r.in(-0.5, 0.5), a, c]); };
       const BLOOM = ["#ffffff", "#cfd6ff", "#a9b8ff", "#e6d4ff", "#ffe9f4"];
@@ -286,7 +348,14 @@
         for (let i = 0; i < 2; i++) if (r() < 0.5) { const s = r.in(0.12, 0.34); pebbles[i].push([x + r(), y + s * 0.12, r.in(-3.4, -0.8), s * 1.3, s, s, r(), r() * TAU, r(), r.pick(["#8d97a6", "#a1a8b0", "#757f8f"])]); }
         for (let i = 0; i < 3; i++) if (r() < 0.6 && y < -11) { const s = r.in(0.1, 0.26); pebbles[i % 3].push([x + r(), y - r.in(0.3, 0.95), FRONT - 0.02, s * 1.3, s, s * 0.8, r(), r() * TAU, r(), r.pick(["#9aa3b0", "#8a8580", "#737d8c"])]); } // set in the soil
       }
-      const lush = plant({ envMapIntensity: 0.4, roughness: 0.4 }, 0.16);
+      // roots: thin, bent and forked, growing out of the soil under the grass
+      const roots = [], twig = (seed) => {
+        const q = random(seed), parts = [], grow = (x0, y0, a0, w0, n) => { let px = x0, py = y0, a = a0, w = w0; for (let i = 0; i < n; i++) { const L = q.in(0.09, 0.16), nx = px + Math.sin(a) * L, ny = py - Math.cos(a) * L; parts.push([new T.CylinderGeometry(w, w * 0.8, L * 1.15, 5), "#ffffff", [(px + nx) / 2, (py + ny) / 2, 0], [0, 0, a]]); if (n > 3 && q() < 0.4) grow(nx, ny, a + q.pick([-0.8, 0.8]), w * 0.6, n - 3); px = nx; py = ny; w *= 0.82; a += q.in(-0.45, 0.45); } };
+        grow(0, 0, q.in(-0.5, 0.5), 0.032, 7); return join(parts);
+      };
+      for (const [x, y] of tops) for (let i = 0; i < (light ? 1 : 2); i++) if (!hut(x, -y) && r() < 0.6) roots.push([x + r.in(0.1, 0.9), y - 0.02, FRONT + 0.015, r.in(0.8, 1.3), r.in(0.7, 1.1), 1, 0, r.in(-0.2, 0.2), 0, r.pick(["#c8a284", "#a98a70", "#d8b898"])]);
+      for (let i = 0; i < 3; i++) scatter(twig(SEED + 320 + i), skin(surface(pbr("bark", { vertexColors: true, tint: "#fff" })), 2), roots.filter((_, k) => k % 3 === i));
+      const lush = plant({ envMapIntensity: 0.4 }, 0.16);
       scatter(leaf(0.062, 1, 0.9, 3, "#5d7a58", "#ffffff"), lush, blades);
       const frond = (() => { // one fern: arching fronds, each with a row of leaflets on both sides
         const parts = [], f = light ? 5 : 8, L = light ? 7 : 11;
@@ -300,11 +369,11 @@
         }
         return join(parts);
       })();
-      scatter(frond, plant({ roughness: 0.4 }, 0.07), ferns);
+      scatter(frond, plant({}, 0.07), ferns);
       const petal = leaf(0.1, 0.15, 0.9, 2, "#c9c2e8", "#ffffff", (u) => Math.sin(Math.PI * (0.2 + u * 0.72)));
       const bloom = join([...Array.from({ length: 6 }, (_, i) => [petal, null, [0, 0, 0], [0, 0, i / 6 * TAU]]), [new T.IcosahedronGeometry(0.035, 0), "#e8c47a", [0, 0, 0.02]]]);
-      scatter(new T.CylinderGeometry(0.008, 0.014, 1, 4).translate(0, 0.5, 0), surface({ roughness: 0.6 }), stems);
-      scatter(bloom, plant({ roughness: 0.5, emissive: "#a9b2ea", emissiveIntensity: 0.34 }, 0), heads);
+      scatter(new T.CylinderGeometry(0.008, 0.014, 1, 4).translate(0, 0.5, 0), skin(surface(pbr("leaf", { tint: "#fff" })), 2), stems);
+      scatter(bloom, plant({ emissive: "#a9b2ea", emissiveIntensity: 0.34 }, 0), heads);
 
       // vines: short leafy pieces, chained, hanging from every overhang
       const vines = [], overhang = [];
@@ -315,8 +384,8 @@
       }
       const vineLeaf = leaf(0.13, 0.17, 0.8, 2, "#9dbb90", "#ffffff", (u) => Math.sin(Math.PI * (0.12 + u * 0.88)));
       const vine = join([[new T.CylinderGeometry(0.012, 0.012, 0.38, 4), "#54663f", [0, -0.19, 0]], ...Array.from({ length: 5 }, (_, i) => [vineLeaf, null, [0, -0.04 - i * 0.07, 0], [2.1, i * 2.4, 0]])]);
-      scatter(vine, plant({ roughness: 0.35 }, -0.2), vines);
-      pebbles.forEach((p, i) => scatter(rock(random(SEED + 300 + i)), surface({ roughness: 0.32 }), p));
+      scatter(vine, plant({}, -0.2), vines);
+      pebbles.forEach((p, i) => scatter(rock(random(SEED + 300 + i)), skin(surface(pbr("stone", { tint: "#fff", roughness: 0.6 })), 1.4), p));
 
       // rain drops still sitting on the leaves
       if (!light) scatter(new T.IcosahedronGeometry(1, 0), new T.MeshStandardMaterial({ roughness: 0.02, metalness: 0.3, envMapIntensity: 3, emissive: "#9cc4ff", emissiveIntensity: 0.25 }),
@@ -332,8 +401,8 @@
         kinds[Math.floor(r() * 3)].push([cx, PATH - 0.07 + r.in(-0.02, 0.03), z + r.in(-0.05, 0.05), w * 1.03, 0.34, 0.74, r.in(-0.03, 0.03), r.in(-0.12, 0.12), r.in(-0.03, 0.03), r.pick(["#3a414c", "#4a5059", "#323945", "#454b55", "#565b62"])]);
         if (r() < 0.45) for (let i = 0; i < 6; i++) tufts.push([x + r.in(-0.05, 0.05), PATH - 0.05, z + r.in(-0.3, 0.3), 1, r.in(0.08, 0.2), 0.15, 0, r() * TAU, 0, r.pick(["#5f9a4c", "#4d8a48"])]);
       }
-      const wet = new T.MeshStandardMaterial({ roughness: 0.24, metalness: 0.1, envMapIntensity: 1.7 });
-      kinds.forEach((k, i) => { const g = rock(random(SEED + 410 + i), light ? 1 : 2, 0.1), p = g.attributes.position; for (let j = 0; j < p.count; j++) { const a = p.getX(j), b = p.getZ(j), q = 1 / Math.pow(Math.pow(Math.abs(a) * 2, 4) + Math.pow(Math.abs(b) * 2, 4) + 1e-6, 0.25), k = 1 + (q * Math.hypot(a, b) * 2 - 1) * 0.85; p.setXYZ(j, a * k, clamp(p.getY(j), -0.3, 0.3), b * k); } smooth(g); scatter(g, wet, k, { get: true }); });
+      const wet = skin(surface(pbr("stone", { tint: "#fff", roughness: 0.42, envMapIntensity: 1.6, bump: 0.8, full: true })), 0.5);
+      kinds.forEach((k, i) => { const g = rock(random(SEED + 410 + i), light ? 1 : 2, 0.1), p = g.attributes.position; for (let j = 0; j < p.count; j++) { const a = p.getX(j), b = p.getZ(j), q = 1 / Math.pow(Math.pow(Math.abs(a) * 2, 4) + Math.pow(Math.abs(b) * 2, 4) + 1e-6, 0.25), k = 1 + (q * Math.hypot(a, b) * 2 - 1) * 0.85; p.setXYZ(j, a * k, clamp(p.getY(j), -0.3, 0.3), b * k); } boxUv(smooth(g)); scatter(g, wet, k, { get: true }); });
       scatter(leaf(0.05, 1, 0.9, 2, "#6f8f68", "#ffffff"), plant({}, 0.1), tufts);
       // puddles between the stones
       const g = new T.CylinderGeometry(1, 1, 0.01, 28), puddle = patch(new T.MeshStandardMaterial({ color: "#16263c", emissive: "#1c3a60", emissiveIntensity: 0.55, roughness: 0.04, metalness: 0.7, envMapIntensity: 2.2 }), (s) => {
@@ -350,13 +419,13 @@
     const mists = [];
     (function layers() {
       const r = random(SEED + 500), base = new T.PlaneGeometry(150, 60); base.rotateX(-Math.PI / 2);
-      const land = mesh(base, surface({ color: "#22382c", roughness: 0.9 }), false, false); land.position.set(level.w / 2, -12.06, BACK - 30); scene.add(land);
+      const land = mesh(base, skin(surface(pbr("leaf", { tint: "#22382c", bump: 0.4 })), 14), false, false); land.position.set(level.w / 2, -12.06, BACK - 30); scene.add(land);
       const clump = (n, size) => { // a ball of leaves
         const l = leaf(size * 0.62, size, 0.7, 2, "#7f9c80", "#ffffff", (u) => Math.sin(Math.PI * (0.1 + u * 0.9))), parts = [];
         for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + 0.5) / n, a = i * 2.39996, q = Math.sqrt(1 - y * y), d = r.in(0.72, 1); parts.push([l, null, [Math.cos(a) * q * d, y * d, Math.sin(a) * q * d], [r.in(-0.9, 0.9) + 0.5, r() * TAU, r.in(-0.7, 0.7)]]); }
         return join(parts);
       };
-      const leaves = plant({ roughness: 0.45, envMapIntensity: 0.3 }, 0), core = surface({ roughness: 0.95 }), ball = rock(r, 1, 0.2);
+      const leaves = plant({ envMapIntensity: 0.3 }, 0), core = skin(surface(pbr("leaf", { tint: "#fff" })), 0.8), ball = rock(r, 1, 0.2);
       // layer 1, hedges
       const h = [], hc = [];
       for (let x = X0 - 8; x < level.w - X0 + 8; x += light ? 1.05 : 0.72) {
@@ -367,7 +436,7 @@
       scatter(clump(light ? 40 : 64, light ? 0.5 : 0.36), leaves, h); scatter(ball, core, hc);
       // undergrowth between the hedges and the hills, so the ground never looks bare
       const u = [], uc = [];
-      for (let i = 0; i < (light ? 85 : 260); i++) { const z = -8 - Math.pow(r(), 1.15) * 25, s = r.in(0.8, 1.7), p = [r.in(-24, level.w + 24), -12.1 + s * 0.45, z]; u.push([...p, s, s * 0.8, s, r(), r() * TAU, r(), r.pick(["#2c5648", "#28503f", "#35614f"])]); uc.push([...p, s * 1.3, s * 1.05, s * 1.3, 0, 0, 0, "#1f3f36"]); }
+      for (let i = 0; i < (light ? 85 : 260); i++) { const z = -8 - Math.pow(r(), 1.15) * 25, s = light ? r.in(1.2, 2.3) : r.in(0.8, 1.7), p = [r.in(-24, level.w + 24), -12.1 + s * 0.12, z]; u.push([...p, s, s * 0.8, s, r(), r() * TAU, r(), r.pick(["#2c5648", "#28503f", "#35614f"])]); uc.push([...p, s * 1.3, s * 1.05, s * 1.3, 0, 0, 0, "#1f3f36"]); }
       scatter(clump(light ? 34 : 50, light ? 0.5 : 0.38), leaves, u, { get: false }); scatter(ball, core, uc, { get: false });
       // layer 2, trees
       const trunks = [], crowns = [], cores = [], bark = join([[new T.CylinderGeometry(0.1, 0.24, 1, 7), "#ffffff", [0, 0.5, 0]], [new T.CylinderGeometry(0.03, 0.07, 0.5, 5), "#ffffff", [0.2, 0.82, 0], [0, 0, -0.9]], [new T.CylinderGeometry(0.03, 0.07, 0.45, 5), "#ffffff", [-0.18, 0.72, 0.05], [0, 0, 0.9]]]);
@@ -379,13 +448,13 @@
           crowns.push([...p, s, s * 0.85, s, r(), r() * TAU, r(), tone]); cores.push([...p, s * 1.35, s * 1.1, s * 1.35, 0, 0, 0, "#25493f"]);
         }
       }
-      scatter(clump(light ? 40 : 64, light ? 0.52 : 0.38), leaves, crowns, { get: false }); scatter(ball, core, cores, { get: false }); scatter(bark, surface({ vertexColors: true, roughness: 0.6 }), trunks, { get: false });
+      scatter(clump(light ? 40 : 64, light ? 0.52 : 0.38), leaves, crowns, { get: false }); scatter(ball, core, cores, { get: false }); scatter(bark, skin(surface(pbr("bark", { tint: "#fff", vertexColors: true })), 0.7), trunks, { get: false });
       // layer 3, distant hills with a few far trees on the ridge
       const ridge = [];
       [[-34, 5.6, "#20405a", 0.16], [-46, 9.2, "#27496a", 0.105], [-60, 13.5, "#305579", 0.075]].forEach(([z, amp, c, f], i) => {
         const W = 170, g = new T.PlaneGeometry(W, 1, 120, 6), p = g.attributes.position, top = (x) => amp * (0.55 + 0.3 * Math.sin(x * f + i * 2.1) + 0.16 * Math.sin(x * f * 2.7 + i) + 0.05 * Math.sin(x * f * 7));
         for (let k = 0; k < p.count; k++) { const u = p.getY(k) + 0.5, x = p.getX(k); p.setXYZ(k, x, -12.5 + top(x) * Math.sin(u * Math.PI / 2), -u * 9); }
-        g.computeVertexNormals(); const m = mesh(g, surface({ color: c, roughness: 1, side: T.DoubleSide })); m.position.set(level.w / 2, 0, z); scene.add(m);
+        g.computeVertexNormals(); const m = mesh(g, skin(surface(pbr("leaf", { tint: c, bump: 0.4, side: T.DoubleSide })), 9)); m.position.set(level.w / 2, 0, z); scene.add(m);
         for (let k = 0; k < (light ? 25 : 60); k++) { const x = r.in(-60, 60), s = r.in(0.45, 0.9) * (1 + i * 0.25), t = s * r.in(1.6, 2.8); ridge.push([level.w / 2 + x, -12.7 + top(x) + t / 2, z - 8.9, s, t, s, 0, r() * TAU, 0, c]); }
       });
       scatter(new T.CylinderGeometry(0, 0.5, 1, 7), core, ridge, { get: false, strip: 60 });
@@ -396,9 +465,11 @@
 
     /* ---------- things in the level ---------- */
     const INK = "#1c1210", things = [], thing = (x, y, c, obj, tick) => { scene.add(obj); things.push({ x, y, c, obj, tick }); };
-    const paint = (o = {}) => onTop(surface({ vertexColors: true, roughness: 0.28, ...o }));
+    // things in play use the full light model on phones too: they are small, and metal needs it
+    const prop = (slot, scale, o) => skin(surface({ ...pbr(slot, { vertexColors: true, ...o }), full: true }), scale);
+    const oak = prop("oak", 1, { tone: [2.1, 1.35, 0.8], emissive: "#ffffff", emissiveMap: picture("oak", "col"), emissiveIntensity: 0.22 }), rusty = prop("iron", 0.9, { tone: [2.6, 1.7, 1.3], metal: 0.6, emissive: "#ffffff", emissiveMap: picture("iron", "col"), emissiveIntensity: 0.12 });
     const back = onTop(flat({ color: INK, side: T.BackSide }));
-    const gold = onTop(surface({ vertexColors: true, roughness: 0.22, metalness: 0.55, emissive: "#ffae00", emissiveIntensity: light ? 0.55 : 0.75 }));
+    const gold = onTop(prop("brass", 1.3, { tint: "#ffffff", metal: 1, roughness: 0.8, emissive: "#ff9a10", emissiveMap: picture("brass", "col"), emissiveIntensity: 1 }));
     const cyl = (r, d, n = 28) => new T.CylinderGeometry(r, r, d, n).rotateX(Math.PI / 2);
     const coinGeo = join([[cyl(0.31, 0.09), "#ffc428"], [new T.TorusGeometry(0.29, 0.045, 8, 28), "#ffdc60"], [rbox(0.09, 0.3, 0.14, 0.03, 3), "#fff0a8"]]), coinRim = cyl(0.375, 0.1);
     const keyGeo = join([[new T.TorusGeometry(0.17, 0.06, 10, 24), "#ffce3a", [-0.22, 0, 0]], [rbox(0.5, 0.1, 0.1, 0.04, 3), "#ffce3a", [0.17, 0, 0]], [rbox(0.08, 0.17, 0.08, 0.03, 3), "#ffdc60", [0.24, -0.1, 0]], [rbox(0.08, 0.2, 0.08, 0.03, 3), "#ffdc60", [0.38, -0.11, 0]]]);
@@ -412,20 +483,22 @@
         const m = mesh(keyGeo, gold, true), k = glow("#ffc860", 3.6, 0.75); m.add(new T.Mesh(keyRim, onTop(flat({ vertexColors: true })))); m.scale.setScalar(1.12); k.position.z = -0.45; g.add(m, k);
         thing(x, y, c, g, (t) => { m.rotation.y = Math.sin(t * 1.6) * 0.45; m.position.y = 0.05 + Math.sin(t * 2.6) * 0.08; k.material.opacity = 0.65 + Math.sin(t * 3) * 0.12; });
       } else if (c === "D") {
-        const l = [[-0.33, "#8a5a30"], [0, "#9c6839"], [0.33, "#835229"]].map(([dx, k]) => [rbox(0.325, 1.01, 0.9, 0.04, 3), k, [dx, 0, -0.1]]);
-        const mid = at(x, y - 1) === "D" && at(x, y + 1) === "D", iron = "#4c5667";
-        if (mid) l.push([rbox(0.46, 0.46, 0.12, 0.05, 3), "#f0bb35", [0, 0, 0.4]], [cyl(0.07, 0.06, 14), INK, [0, 0.05, 0.45]], [rbox(0.06, 0.18, 0.05, 0.01, 3), INK, [0, -0.06, 0.455]]);
-        else l.push([rbox(1.02, 0.14, 0.98, 0.03, 3), iron, [0, 0.12, -0.1]], ...[-0.33, 0, 0.33].map((dx) => [new T.IcosahedronGeometry(0.04, 1), "#8e99ab", [dx, 0.12, 0.4]]));
-        g.add(mesh(join(l), surface({ vertexColors: true, roughness: 0.42, emissive: "#6a3c18", emissiveIntensity: 0.22 }), true, true)); thing(x, y, c, g);
+        const planks = [[-0.33, "#ffffff"], [0, "#e4d8c8"], [0.33, "#f4e6d4"]].map(([dx, k]) => [rbox(0.325, 1.01, 0.9, 0.04, 3), k, [dx, 0, -0.1]]);
+        const mid = at(x, y - 1) === "D" && at(x, y + 1) === "D", iron = [];
+        if (mid) { // the lock: a brass plate with a keyhole
+          g.add(mesh(join([[rbox(0.46, 0.46, 0.12, 0.05, 3), "#ffcf5a", [0, 0, 0.4]]]), gold, true), mesh(join([[cyl(0.07, 0.06, 14), INK, [0, 0.05, 0.45]], [rbox(0.06, 0.18, 0.05, 0.01, 3), INK, [0, -0.06, 0.455]]]), onTop(flat({ vertexColors: true }))));
+          iron.push([rbox(0.56, 0.56, 0.06, 0.03, 3), "#ffffff", [0, 0, 0.36]]);
+        } else iron.push([rbox(1.02, 0.17, 0.98, 0.03, 3), "#ffffff", [0, 0.12, -0.1]], ...[-0.33, 0, 0.33].map((dx) => [new T.IcosahedronGeometry(0.05, 2), "#ffffff", [dx, 0.12, 0.4]]));
+        g.add(mesh(join(planks), oak, true, true), mesh(join(iron), rusty, true, true)); thing(x, y, c, g);
       } else if (c === "R") {
-        g.add(mesh(join([[new T.CylinderGeometry(0.035, 0.045, 1.3, 8), "#d8d4c8", [-0.2, 0.14, 0]], [new T.IcosahedronGeometry(0.07, 1), "#ffd76a", [-0.2, 0.82, 0]]]), surface({ vertexColors: true, roughness: 0.3 }), true));
+        g.add(mesh(join([[new T.CylinderGeometry(0.035, 0.045, 1.3, 8), "#d8d4c8", [-0.2, 0.14, 0]], [new T.IcosahedronGeometry(0.07, 1), "#ffd76a", [-0.2, 0.82, 0]]]), prop("steel", 1.2, { tint: "#fff", metal: 0.4 }), true));
         const cloth = new T.PlaneGeometry(0.62, 0.4, 10, 1); cloth.translate(0.31, 0, 0); const p = cloth.attributes.position, b = p.array.slice();
-        const f = mesh(cloth, surface({ color: "#2468e0", emissive: "#1f5fd8", emissiveIntensity: 0.6, side: T.DoubleSide, roughness: 0.5 }), true); f.position.set(-0.17, 0.54, 0); g.add(f);
+        const f = mesh(cloth, skin(surface(pbr("cloth", { tint: "#2468e0", emissive: "#1f5fd8", emissiveIntensity: 0.5, side: T.DoubleSide })), 2), true); f.position.set(-0.17, 0.54, 0); g.add(f);
         thing(x, y, c, g, (t) => { for (let i = 0; i < p.count; i++) { const u = b[i * 3]; p.setZ(i, Math.sin(t * 3.6 - u * 9) * u * 0.16); p.setY(i, b[i * 3 + 1] - u * 0.1 + Math.sin(t * 3 - u * 7) * u * 0.05); } p.needsUpdate = true; });
       } else if (c === "E") {
         const ring = []; for (let i = 0; i < 11; i++) { const a = Math.PI * i / 10; ring.push([rbox(0.2, 0.17, 0.4, 0.04, 3), i % 2 ? "#8b98a6" : "#a3aebb", [Math.cos(a) * 0.45, 0.42 + Math.sin(a) * 0.45, 0], [0, 0, a]]); }
         for (const s of [-1, 1]) for (let i = 0; i < 4; i++) ring.push([rbox(0.2, 0.22, 0.42, 0.04, 3), i % 2 ? "#a3aebb" : "#8b98a6", [s * 0.45, 0.28 - i * 0.225, 0]]);
-        g.add(mesh(join(ring), surface({ vertexColors: true, roughness: 0.3, emissive: "#0d5a34", emissiveIntensity: 0.4 }), true));
+        g.add(mesh(join(ring), prop("stone", 0.8, { tint: "#fff", roughness: 0.7, emissive: "#0d5a34", emissiveIntensity: 0.4 }), true));
         const m = new T.Mesh(new T.PlaneGeometry(0.8, 1.32), new T.ShaderMaterial({ uniforms: { uT: wind }, toneMapped: false, transparent: true,
           vertexShader: "varying vec2 p; void main() { p = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
           fragmentShader: `uniform float uT; varying vec2 p; ${SKY} void main() { vec2 q = vec2(p.x - 0.5, (p.y - 0.68) * 1.65); if (p.y > 0.68 && length(q) > 0.5) discard;
@@ -434,9 +507,9 @@
         thing(x, y, c, g);
       }
     }
-    const lift = new T.Group(), slab = [[rbox(3, 0.3, 1.5, 0.05, 3), "#8f9db3", [0, -0.17, 0]], [rbox(3.04, 0.08, 1.56, 0.03, 3), "#cfdcf0", [0, -0.04, 0]]];
-    for (const s of [-1, 1]) slab.push([rbox(0.2, 0.36, 1.6, 0.05, 3), "#59657a", [s * 1.36, -0.18, 0]]);
-    lift.add(mesh(join(slab), paint({ emissive: "#4a5f86", emissiveIntensity: 0.4 }), true), mesh(join([[rbox(2.2, 0.06, 0.05, 0.02, 3), "#7fd4ff", [0, -0.2, 0.76]]]), onTop(flat({ vertexColors: true }))));
+    const lift = new T.Group(), slab = [[rbox(3, 0.3, 1.5, 0.05, 3), "#b4bcc8", [0, -0.17, 0]], [rbox(3.04, 0.08, 1.56, 0.03, 3), "#e8eef6", [0, -0.04, 0]]];
+    for (const s of [-1, 1]) slab.push([rbox(0.2, 0.36, 1.6, 0.05, 3), "#7f8794", [s * 1.36, -0.18, 0]]);
+    lift.add(mesh(join(slab), onTop(prop("steel", 0.6, { tint: "#fff", metal: 0.75, emissive: "#8fa4c8", emissiveMap: picture("steel", "col"), emissiveIntensity: 0.4 })), true), mesh(join([[rbox(2.2, 0.06, 0.05, 0.02, 3), "#7fd4ff", [0, -0.2, 0.76]]]), onTop(flat({ vertexColors: true }))));
     const under = glow("#5ab8ff", 3, 0.35); under.scale.set(4.6, 1.2, 1); under.position.set(0, -0.4, 0.2); lift.add(under); lift.visible = false; scene.add(lift);
 
     // Bug 9: unlit magenta and black squares, the way an engine draws a missing texture. No light, fog or rain touches it.
@@ -450,14 +523,15 @@
     // the tester: a small red robot with a lit screen for a face and a lamp on its antenna
     const hero = new T.Group(), body = new T.Group(), RED = "#e3232c", DARK = "#9c1b28", bright = onTop(flat({ vertexColors: true }));
     body.add(mesh(join([[rbox(0.8, 0.56, 0.6, 0.13, 5), RED], [rbox(0.76, 0.12, 0.56, 0.05, 3), DARK, [0, -0.25, 0]], [cyl(0.1, 0.1, 16).rotateY(Math.PI / 2), DARK, [-0.41, 0, 0]], [cyl(0.1, 0.1, 16).rotateY(Math.PI / 2), DARK, [0.41, 0, 0]], [new T.CylinderGeometry(0.018, 0.025, 0.12, 6), "#d9d9d9", [0, 0.33, 0]]]),
-      paint({ roughness: 0.18, emissive: "#ff2020", emissiveIntensity: light ? 0.2 : 0.26 }), true));
+      chipped(onTop(prop("paint", 1.1, { tint: "#fff", roughness: 0.75, emissive: "#ff2020", emissiveIntensity: 0.2 })), 0.1), true));
     const lens = new T.Mesh(join([[rbox(0.64, 0.36, 0.06, 0.03, 5), INK, [0, 0.02, 0.29]], [rbox(0.57, 0.29, 0.05, 0.02, 5), "#e4f6ff", [0, 0.02, 0.31]]]), bright);
     const eyes = new T.Mesh(join([-0.13, 0.13].flatMap((x) => [[rbox(0.12, 0.17, 0.03, 0.014, 3), "#14202e", [x, 0, 0.345]], [rbox(0.04, 0.05, 0.02, 0.008, 3), "#ffffff", [x + 0.025, 0.04, 0.36]]])), bright);
     const bulb = new T.Mesh(join([[new T.IcosahedronGeometry(0.06, 2), "#fff0c0", [0, 0.41, 0]]]), bright), halo = glow("#ffc070", 1.6, 0.6); halo.position.set(0, 0.41, 0.1);
     const shell = new T.Mesh(rbox(0.88, 0.7, 0.62, 0.14, 5), back); shell.position.y = -0.02;
     body.add(lens, eyes, bulb, halo, shell);
-    const boot = join([[new T.CylinderGeometry(0.06, 0.06, 0.16, 8), "#3a3f4a", [0, -0.06, 0]], [rbox(0.21, 0.12, 0.3, 0.05, 3), "#4d5563", [0, -0.16, 0.05]]]);
-    const legs = [-0.2, 0.2].map((x) => { const l = new T.Group(); l.add(mesh(boot, paint(), true)); l.position.set(x, -0.2, 0); hero.add(l); return l; });
+    const boot = join([[new T.CylinderGeometry(0.06, 0.06, 0.16, 8), "#6a707c", [0, -0.06, 0]], [rbox(0.21, 0.12, 0.3, 0.05, 3), "#7d8594", [0, -0.16, 0.05]]]);
+    const steel = onTop(prop("steel", 1.5, { tint: "#fff", metal: 0.6 }));
+    const legs = [-0.2, 0.2].map((x) => { const l = new T.Group(); l.add(mesh(boot, steel, true)); l.position.set(x, -0.2, 0); hero.add(l); return l; });
     hero.add(body); scene.add(hero);
     const heroLamp = lamp("#ffc58a", light ? 10 : 13, 7.5, 0, 0, 1.4);
     const blob = new T.Mesh(new T.PlaneGeometry(1, 1), flat({ map: glowTex, color: "#000", transparent: true, depthWrite: false })); blob.rotation.x = -Math.PI / 2; scene.add(blob);
@@ -473,6 +547,8 @@
     const cube = new T.BoxGeometry(1, 1, 1), checks = (n) => { const m = swarm(cube, onTop(flat({})), n, (i) => (i % 2 ? "#000000" : "#ff00dc")); m.count = 0; return m; };
     const shards = checks(28), cut = checks(500);
 
+    let ready = false; sky.layers.enable(1);
+    Promise.all(waiting).then(() => { ready = true; });
     let W = 1, H = 1, cam = null, camY = 0, turn = 0.4, squash = 0, wasAir = false, stepAt = 0;
     function resize(w, h, dpr, cap = light ? 1.5 : 2) {
       W = w; H = h; renderer.setPixelRatio(Math.min(dpr, cap)); renderer.setSize(w, h, false); skyMat.uniforms.uR.value = w / h;
@@ -536,10 +612,11 @@
         cut.instanceMatrix.needsUpdate = true;
       }
       cut.count = c;
+      camera.layers.set(ready ? 0 : 1); // only the sky, for the moment it takes to unpack the pictures
       renderer.render(scene, camera);
     }
-    function dispose() { scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { ["map", "normalMap", "roughnessMap"].forEach((k) => o.material[k] && o.material[k].dispose()); o.material.dispose(); } }); if (scene.environment) scene.environment.dispose(); renderer.dispose(); }
-    return { render, resize, dispose, light, info: renderer.info, scene };
+    function dispose() { scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { o.material.dispose(); } }); Object.values(loaded).forEach((t) => t.dispose()); glowTex.dispose(); if (scene.environment) scene.environment.dispose(); renderer.dispose(); }
+    return { render, resize, dispose, light, info: renderer.info, scene, get ready() { return ready; } };
   }
 
   root.Scene3D = { create };
