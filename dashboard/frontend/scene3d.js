@@ -283,7 +283,7 @@
       for (let z = BACK - 0.05 - step / 2; z > -52; z -= step) for (let x = -34; x < level.w + 34; x += step) {
         if (Math.abs(x - level.w / 2) > level.w / 2 + 4 - z * 0.7) continue;
         const top = hill(x, z), n = rnd(x, z);
-        ground.push([x, top - 3, z, step, 6, step, n > 0.8 ? "#86c582" : n > 0.4 ? "#7dbd7c" : "#76b677"]);
+        ground.push([x, (top - 12.2) / 2, z, step, top + 12.2, step, n > 0.8 ? "#86c582" : n > 0.4 ? "#7dbd7c" : "#76b677"]);
         if (z < -14 && z > -46 && rnd(x * 1.7, z * 2.3) > (light ? 0.89 : 0.95)) {
           const s = 0.9 + rnd(z, x) * 0.7, c = ["#5a9f76", "#66a978", "#549575"][Math.floor(n * 3)];
           trunks.push([x, top + 0.4 * s, z, 0.28 * s, 0.9 * s, 0.28 * s, "#8a5c3c"]);
